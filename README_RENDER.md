@@ -44,6 +44,17 @@ python3 rebrand_build.py \
   --out "$HOME/AshuBhai_OG_2.0.8_Zorvex_FINAL.apk"
 ```
 
-## Data persistence note
-- Free Render web service ka filesystem ephemeral hai (redeploy/restart pe local file ja sakti hai).
-- Stable keys ke liye: Render Postgres (free 30-day limit) ka `DATABASE_URL` env set karo, ya paid disk/DB use karo. Code `DATABASE_URL` ko auto use karta hai.
+## Data persistence (Neon Postgres — recommended)
+- Free Render web service ka filesystem ephemeral hai (redeploy/restart pe local `data.db` ja sakti hai).
+- Is repo me `DATABASE_URL` support hai. Render dashboard → Environment → `DATABASE_URL` me Neon ka **pooled** connection string paste karo:
+  `postgresql://USER:PASSWORD@ep-xxxx-pooler.us-west-2.aws.neon.tech/DB?sslmode=require`
+- Neon free tier: ~0.5 GB, 30-day expiry nahi, data restart/redeploy pe safe.
+- Render free Postgres bhi chalega, lekin free DB 30 din me expire hoti hai — long-term ke liye Neon better.
+- Local dev me `.env.local` ya `.env` se `DATABASE_URL` auto load hota hai (gitignored).
+- Health check: `GET /health` ab `{"ok":true,"db":"ok","db_kind":"postgresql"}` return karta hai.
+
+## Admin panel
+- Mobile responsive dashboard (keys mobile pe card layout me).
+- **Custom key** option: dashboard ke "Create keys" form me apni key daal sakte ho; duplicate key reject hoti hai.
+- Random keys: quantity + prefix + days.
+- Server restart ke baad data safe rehta hai (Neon/Postgres).
