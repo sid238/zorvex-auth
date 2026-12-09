@@ -1,13 +1,31 @@
-import os, secrets, string, time, hashlib, json
+import os, secrets, string, time, re
 from datetime import datetime, timedelta, timezone
 from typing import Optional
 
 from fastapi import FastAPI, Request, Form, Depends, HTTPException
-from fastapi.responses import HTMLResponse, RedirectResponse, JSONResponse, PlainTextResponse, FileResponse
+from fastapi.responses import HTMLResponse, RedirectResponse, JSONResponse
 from fastapi.templating import Jinja2Templates
 from starlette.middleware.sessions import SessionMiddleware
-from sqlalchemy import create_engine, Column, Integer, String, Boolean, DateTime, Text
+from sqlalchemy import create_engine, text, Column, Integer, String, Boolean, DateTime
 from sqlalchemy.orm import sessionmaker, declarative_base, Session
+
+def _load_local_env():
+    # Production (Render) uses real env vars. Local dev loads .env.local/.env if present.
+    for name in (".env.local", ".env"):
+        path = os.path.join(os.path.dirname(__file__), name)
+        if not os.path.exists(path):
+            continue
+        for raw in open(path, "r", encoding="utf-8", errors="ignore"):
+            line = raw.strip()
+            if not line or line.startswith("#") or "=" not in line:
+                continue
+            k, v = line.split("=", 1)
+            k = k.strip()
+            v = v.strip().strip('"').strip("'")
+            if k and k not in os.environ:
+                os.environ[k] = v
+
+_load_local_env()
 
 APP_NAME = os.getenv("APP_NAME", "Zorvex Panel")
 OWNER_ID = os.getenv("OWNER_ID") or secrets.token_hex(8)
@@ -18,9 +36,16 @@ SECRET_KEY = os.getenv("SECRET_KEY") or secrets.token_hex(32)
 DB_URL = os.getenv("DATABASE_URL", "sqlite:///./data.db")
 if DB_URL.startswith("postgres://"):
     DB_URL = DB_URL.replace("postgres://", "postgresql://", 1)
-# Render sometimes gives postgres://; SQLAlchemy + psycopg2 works with postgresql://
+# Render gives postgres://; SQLAlchemy expects postgresql://
 
-engine = create_engine(DB_URL, connect_args={"check_same_thread": False} if DB_URL.startswith("sqlite") else {})
+_connect_args = {"check_same_thread": False} if DB_URL.startswith("sqlite") else {}
+if DB_URL.startswith("postgresql") and "sslmode=" not in DB_URL and os.getenv("DB_SSL", "1") != "0":
+    _connect_args["sslmode"] = "require"
+
+_engine_kwargs = dict(connect_args=_connect_args, pool_pre_ping=True)
+if DB_URL.startswith("postgresql"):
+    _engine_kwargs.update(pool_recycle=300, pool_size=5, max_overflow=5)
+engine = create_engine(DB_URL, **_engine_kwargs)
 SessionLocal = sessionmaker(bind=engine, autoflush=False, autocommit=False)
 Base = declarative_base()
 
@@ -54,6 +79,20 @@ class SessionRow(Base):
 
 Base.metadata.create_all(engine)
 
+def _migrate():
+    with engine.begin() as conn:
+        cols = set()
+        if engine.dialect.name == "sqlite":
+            rows = conn.execute(text("PRAGMA table_info(keys)")).fetchall()
+            cols = {r[1] for r in rows}
+        else:
+            rows = conn.execute(text("SELECT column_name FROM information_schema.columns WHERE table_name='keys'")).fetchall()
+            cols = {r[0] for r in rows}
+        if "note" not in cols:
+            conn.execute(text("ALTER TABLE keys ADD COLUMN note VARCHAR DEFAULT ''"))
+
+_migrate()
+
 app = FastAPI(title=APP_NAME)
 app.add_middleware(SessionMiddleware, secret_key=SECRET_KEY)
 templates = Jinja2Templates(directory="templates")
@@ -75,16 +114,23 @@ def ensure_config(d: Session):
         d.add(c); d.commit(); d.refresh(c)
     return c
 
+KEY_RE = re.compile(r'^[A-Za-z0-9][A-Za-z0-9._-]{3,63}$')
+
 def gen_key(prefix="ZRVX", days=30):
     rand = ''.join(secrets.choice(string.ascii_uppercase + string.digits) for _ in range(16))
     return f"{prefix}-{rand[:4]}-{rand[4:8]}-{rand[8:12]}-{rand[12:16]}"
 
+def normalize_custom_key(raw: str) -> str:
+    key = (raw or "").strip()
+    if not key:
+        return ""
+    if not KEY_RE.match(key):
+        raise ValueError("Custom key must be 4-64 chars: letters, numbers, dash, underscore, dot")
+    return key
+
 def key_status(k: LicenseKey):
     if k.banned:
         return "banned"
-    if k.expires_at and now() > k.expires_at.replace(tzinfo=timezone.utc) if k.expires_at.tzinfo is None else (k.expires_at and now() > k.expires_at):
-        # handle naive
-        pass
     exp = k.expires_at
     if exp is None:
         return "unused" if not k.activated_at else "active"
@@ -117,8 +163,20 @@ def home(request: Request, d: Session = Depends(db)):
     return templates.TemplateResponse("home.html", {"request": request, "app_name": c.app_name, "owner_id": c.owner_id, "total": total, "active": active})
 
 @app.get("/health")
-def health():
-    return {"ok": True, "app": APP_NAME, "ts": int(time.time())}
+def health(d: Session = Depends(db)):
+    try:
+        d.execute(text("SELECT 1"))
+        db_ok = True
+    except Exception:
+        db_ok = False
+    payload = {
+        "ok": db_ok,
+        "app": APP_NAME,
+        "db": "ok" if db_ok else "error",
+        "db_kind": "postgresql" if DB_URL.startswith("postgresql") else "sqlite",
+        "ts": int(time.time()),
+    }
+    return JSONResponse(payload, status_code=200 if db_ok else 503)
 
 # Update manifest for APK (GitHubUpdater-compatible).
 # Override with env vars when you publish a new build.
@@ -251,22 +309,63 @@ def admin_dash(request: Request, d: Session = Depends(db)):
         left = timeleft_seconds(k) if status in ("active","unused") else 0
         rows.append({"id":k.id,"key":k.key,"note":k.note,"days":k.duration_days,"status":status,"hwid":k.hwid or "","uses":k.uses or 0,"created":k.created_at.strftime('%Y-%m-%d %H:%M') if k.created_at else "", "expires": exp.strftime('%Y-%m-%d %H:%M') if exp else ("lifetime" if k.duration_days==0 else "on first use"), "left": left//86400})
     root = str(request.base_url).rstrip("/")
-    return templates.TemplateResponse("admin.html", {"request":request, "app_name":c.app_name, "owner_id":c.owner_id, "app_version":c.app_version, "keys":rows, "admin_user":ADMIN_USER, "total":len(rows), "api_base": root + "/api/1.3/", "root_url": root})
+    ctx = {
+        "request": request,
+        "app_name": c.app_name,
+        "owner_id": c.owner_id,
+        "app_version": c.app_version,
+        "keys": rows,
+        "admin_user": ADMIN_USER,
+        "total": len(rows),
+        "api_base": root + "/api/1.3/",
+        "root_url": root,
+        "msg": request.query_params.get("msg", ""),
+        "err": request.query_params.get("err", ""),
+        "highlight": request.query_params.get("highlight", ""),
+        "db_kind": "postgresql" if DB_URL.startswith("postgresql") else "sqlite",
+    }
+    return templates.TemplateResponse("admin.html", ctx)
 
 @app.post("/admin/create")
-def admin_create(request: Request, amount: int = Form(1), days: int = Form(30), prefix: str = Form("ZRVX"), note: str = Form(""), d: Session = Depends(db)):
+def admin_create(
+    request: Request,
+    amount: int = Form(1),
+    days: int = Form(30),
+    prefix: str = Form("ZRVX"),
+    note: str = Form(""),
+    custom_key: str = Form(""),
+    days_custom_view: Optional[int] = Form(None),
+    d: Session = Depends(db),
+):
     if not request.session.get("admin"): return RedirectResponse("/admin/login", status_code=302)
+    if (custom_key or "").strip() and days_custom_view is not None:
+        days = days_custom_view
+    days = max(0, min(36500, int(days)))
+    note = (note or "").strip()[:240]
+    try:
+        wanted = normalize_custom_key(custom_key)
+    except ValueError as exc:
+        return RedirectResponse("/admin?err=" + str(exc).replace(" ", "+"), status_code=302)
+
+    if wanted:
+        if d.query(LicenseKey).filter_by(key=wanted).first():
+            return RedirectResponse("/admin?err=That+custom+key+already+exists", status_code=302)
+        k = LicenseKey(key=wanted, duration_days=days, note=note)
+        d.add(k); d.commit(); d.refresh(k)
+        return RedirectResponse(f"/admin?msg=Custom+key+created&highlight={k.id}", status_code=302)
+
     amount = max(1, min(100, int(amount)))
-    days = max(0, int(days))
     prefix = ''.join(ch for ch in prefix.upper() if ch.isalnum())[:8] or "ZRVX"
+    created = 0
     for _ in range(amount):
         for _try in range(10):
             key = gen_key(prefix, days)
             if not d.query(LicenseKey).filter_by(key=key).first():
                 d.add(LicenseKey(key=key, duration_days=days, note=note))
+                created += 1
                 break
     d.commit()
-    return RedirectResponse("/admin", status_code=302)
+    return RedirectResponse(f"/admin?msg={created}+keys+created", status_code=302)
 
 @app.post("/admin/reset-hwid/{key_id}")
 def admin_reset_hwid(key_id: int, request: Request, d: Session = Depends(db)):

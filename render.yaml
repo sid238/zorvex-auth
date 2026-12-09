@@ -21,3 +21,10 @@ services:
         generateValue: true
       - key: APP_VERSION
         value: "1.0"
+      - key: SECRET_KEY
+        generateValue: true
+      # Persistent DB: use Neon (recommended) or Render Postgres.
+      # Set this in Render dashboard to your Neon pooled connection string:
+      # postgresql://...-pooler.us-west-2.aws.neon.tech/neondb?sslmode=require
+      - key: DATABASE_URL
+        sync: false
