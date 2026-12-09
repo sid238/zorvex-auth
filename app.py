@@ -219,13 +219,24 @@ async def security_middleware(request: Request, call_next):
             if site == "cross-site":
                 return PlainTextResponse("Cross-site request blocked", status_code=403)
             origin = request.headers.get("origin")
-            host = request.headers.get("host", "")
             if origin:
+                # Resolve effective host (trust proxy headers if configured)
+                host = request.headers.get("host", "")
+                if TRUST_PROXY_HEADERS:
+                    xfhost = request.headers.get("x-forwarded-host", "")
+                    if xfhost:
+                        host = xfhost.split(",")[0].strip()
                 try:
                     origin_host = urlparse(origin).netloc.lower()
                 except Exception:
                     origin_host = ""
-                if origin == "null" or not origin_host or origin_host != host.lower():
+                # Normalize: strip default ports, lowercase
+                def _norm(h: str) -> str:
+                    h = h.lower().strip()
+                    if h.endswith(":443") or h.endswith(":80"):
+                        h = h.rsplit(":", 1)[0]
+                    return h
+                if origin == "null" or not origin_host or _norm(origin_host) != _norm(host):
                     return PlainTextResponse("Origin mismatch", status_code=403)
 
             if path != "/admin/login":
