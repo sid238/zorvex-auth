@@ -216,7 +216,7 @@ async def security_middleware(request: Request, call_next):
         if path.startswith("/admin"):
             # CSRF/origin guard
             site = (request.headers.get("sec-fetch-site") or "").lower()
-            if site == "cross-site":
+            if site == "cross-site" and not TRUST_PROXY_HEADERS:
                 return PlainTextResponse("Cross-site request blocked", status_code=403)
             origin = request.headers.get("origin")
             if origin:
