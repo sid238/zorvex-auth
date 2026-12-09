@@ -32,9 +32,9 @@
 <body>
   <div class="shell">
     <div class="brand">
-      <div class="mark">Z</div>
+      <div class="mark">L</div>
       <div>
-        <div class="brand-name">Zorvex</div>
+        <div class="brand-name">{{ app_name }}</div>
         <span class="brand-sub">License control</span>
       </div>
     </div>
@@ -43,14 +43,14 @@
       <p class="sub">Use the admin credentials configured on this server.</p>
       <form method="post" action="/admin/login" autocomplete="off">
         <label for="u">Username</label>
-        <input id="u" name="username" placeholder="zorvex" required>
+        <input id="u" name="username" placeholder="Enter username" required>
         <label for="p">Password</label>
         <input id="p" name="password" type="password" placeholder="Enter password" required>
         <button type="submit">Sign in</button>
       </form>
       {% if error %}<div class="err">{{ error }}</div>{% endif %}
     </div>
-    <div class="foot">Zorvex admin</div>
+    <div class="foot">{{ app_name }} admin</div>
   </div>
 </body>
 </html>
