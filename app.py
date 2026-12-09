@@ -18,6 +18,7 @@ SECRET_KEY = os.getenv("SECRET_KEY") or secrets.token_hex(32)
 DB_URL = os.getenv("DATABASE_URL", "sqlite:///./data.db")
 if DB_URL.startswith("postgres://"):
     DB_URL = DB_URL.replace("postgres://", "postgresql://", 1)
+# Render sometimes gives postgres://; SQLAlchemy + psycopg2 works with postgresql://
 
 engine = create_engine(DB_URL, connect_args={"check_same_thread": False} if DB_URL.startswith("sqlite") else {})
 SessionLocal = sessionmaker(bind=engine, autoflush=False, autocommit=False)
