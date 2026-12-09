@@ -1,12 +1,14 @@
-import os, secrets, string, time, re
+import os, secrets, string, time, re, hmac, hashlib, threading, collections
 from datetime import datetime, timedelta, timezone
 from typing import Optional
+from urllib.parse import urlparse
 
 from fastapi import FastAPI, Request, Form, Depends, HTTPException
-from fastapi.responses import HTMLResponse, RedirectResponse, JSONResponse
+from fastapi.responses import HTMLResponse, RedirectResponse, JSONResponse, PlainTextResponse
 from fastapi.templating import Jinja2Templates
 from starlette.middleware.sessions import SessionMiddleware
-from sqlalchemy import create_engine, text, Column, Integer, String, Boolean, DateTime
+from sqlalchemy import create_engine, text, Column, Integer, String, Boolean, DateTime, UniqueConstraint
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import sessionmaker, declarative_base, Session
 
 def _load_local_env():
@@ -32,7 +34,15 @@ OWNER_ID = os.getenv("OWNER_ID") or secrets.token_hex(8)
 APP_VERSION = os.getenv("APP_VERSION", "1.0")
 ADMIN_USER = os.getenv("ADMIN_USER", "zorvex")
 ADMIN_PASS = os.getenv("ADMIN_PASS", "zorvex123")
+ADMIN_PASS_HASH = os.getenv("ADMIN_PASS_HASH", "").strip()
 SECRET_KEY = os.getenv("SECRET_KEY") or secrets.token_hex(32)
+SESSION_COOKIE_SECURE = os.getenv("SESSION_COOKIE_SECURE", "1" if os.getenv("RENDER") else "0") == "1"
+SESSION_MAX_AGE = int(os.getenv("SESSION_MAX_AGE_SECONDS", "7200"))
+LOGIN_MAX_FAILS = int(os.getenv("LOGIN_MAX_FAILS", "5"))
+LOGIN_WINDOW_SECONDS = int(os.getenv("LOGIN_WINDOW_SECONDS", "900"))
+LOGIN_LOCK_SECONDS = int(os.getenv("LOGIN_LOCK_SECONDS", "900"))
+ADMIN_ALLOWED_IPS = {x.strip() for x in os.getenv("ADMIN_ALLOWED_IPS", "").split(",") if x.strip()}
+TRUST_PROXY_HEADERS = os.getenv("TRUST_PROXY_HEADERS", "1" if os.getenv("RENDER") else "0") == "1"
 DB_URL = os.getenv("DATABASE_URL", "sqlite:///./data.db")
 if DB_URL.startswith("postgres://"):
     DB_URL = DB_URL.replace("postgres://", "postgresql://", 1)
@@ -77,6 +87,25 @@ class SessionRow(Base):
     key = Column(String, default="")
     created_at = Column(DateTime, default=lambda: datetime.now(timezone.utc))
 
+class AuditLog(Base):
+    __tablename__ = "audit_logs"
+    id = Column(Integer, primary_key=True)
+    created_at = Column(DateTime, default=lambda: datetime.now(timezone.utc))
+    action = Column(String, default="", index=True)
+    actor = Column(String, default="")
+    ip = Column(String, default="")
+    detail = Column(String, default="")
+
+class LoginAttempt(Base):
+    __tablename__ = "login_attempts"
+    __table_args__ = (UniqueConstraint("ip", "username", name="uq_login_ip_user"),)
+    id = Column(Integer, primary_key=True)
+    ip = Column(String(64), index=True)
+    username = Column(String(128), index=True)
+    failures = Column(Integer, default=0)
+    window_start = Column(Integer, default=0)
+    locked_until = Column(Integer, default=0)
+
 Base.metadata.create_all(engine)
 
 def _migrate():
@@ -93,9 +122,153 @@ def _migrate():
 
 _migrate()
 
-app = FastAPI(title=APP_NAME)
-app.add_middleware(SessionMiddleware, secret_key=SECRET_KEY)
+app = FastAPI(title=APP_NAME, docs_url=None, redoc_url=None, openapi_url=None)
 templates = Jinja2Templates(directory="templates")
+
+def _is_admin(request: Request) -> bool:
+    ts = request.session.get("ts")
+    if not request.session.get("admin") or not isinstance(ts, (int, float)):
+        return False
+    age = int(time.time()) - int(ts)
+    if age > SESSION_MAX_AGE:
+        request.session.clear()
+        return False
+    # re-check IP pin (best effort)
+    pinned = request.session.get("ip")
+    ip = client_ip(request)
+    if pinned and pinned != ip:
+        request.session.clear()
+        return False
+    return True
+
+def admin_required(request: Request):
+    if not _is_admin(request):
+        return RedirectResponse("/admin/login", status_code=302)
+    if ADMIN_ALLOWED_IPS and client_ip(request) not in ADMIN_ALLOWED_IPS:
+        return PlainTextResponse("Forbidden", status_code=403)
+    return None
+
+def _login_blocked(ip: str, username: str, d: Session) -> int:
+    # DB-backed + in-memory. Returns remaining seconds if blocked.
+    now_ts = int(time.time())
+    key = f"login:{ip}:{username.lower()[:64]}"
+    if RL.is_blocked(key):
+        return 60
+    row = d.query(LoginAttempt).filter_by(ip=ip[:64], username=username.lower()[:128]).first()
+    if row and row.locked_until and row.locked_until > now_ts:
+        return max(1, row.locked_until - now_ts)
+    return 0
+
+def _record_login_failure(ip: str, username: str, d: Session):
+    now_ts = int(time.time())
+    key = f"login:{ip}:{username.lower()[:64]}"
+    RL.note_failure(key, LOGIN_MAX_FAILS, LOGIN_WINDOW_SECONDS)
+    row = d.query(LoginAttempt).filter_by(ip=ip[:64], username=username.lower()[:128]).first()
+    if not row:
+        row = LoginAttempt(ip=ip[:64], username=username.lower()[:128], failures=0, window_start=now_ts, locked_until=0)
+        d.add(row)
+    if now_ts - int(row.window_start or 0) > LOGIN_WINDOW_SECONDS:
+        row.failures = 0
+        row.window_start = now_ts
+        row.locked_until = 0
+    row.failures = int(row.failures or 0) + 1
+    if row.failures >= LOGIN_MAX_FAILS:
+        row.locked_until = now_ts + LOGIN_LOCK_SECONDS
+        row.failures = 0
+        row.window_start = now_ts
+    d.commit()
+
+def _clear_login_failures(ip: str, username: str, d: Session):
+    key = f"login:{ip}:{username.lower()[:64]}"
+    RL.reset(key)
+    row = d.query(LoginAttempt).filter_by(ip=ip[:64], username=username.lower()[:128]).first()
+    if row:
+        row.failures = 0
+        row.locked_until = 0
+        row.window_start = int(time.time())
+        d.commit()
+
+def _rate_limit(request: Request, bucket: str, limit: int, window: int):
+    ip = client_ip(request)
+    if not RL.allow(f"{bucket}:{ip}", limit, window):
+        raise HTTPException(status_code=429, detail="Too many requests. Try again later.")
+
+def _safe_next(next_url: str) -> str:
+    if not next_url:
+        return "/admin"
+    if next_url.startswith("/") and not next_url.startswith("//"):
+        return next_url
+    return "/admin"
+
+@app.middleware("http")
+async def security_middleware(request: Request, call_next):
+    path = request.url.path
+    ip = client_ip(request)
+
+    if path.startswith("/admin") and ADMIN_ALLOWED_IPS and ip not in ADMIN_ALLOWED_IPS:
+        return PlainTextResponse("Forbidden", status_code=403)
+
+    if request.method in ("POST", "PUT", "PATCH", "DELETE"):
+        raw_len = request.headers.get("content-length", "")
+        if raw_len.isdigit() and int(raw_len) > 1_000_000:
+            return PlainTextResponse("Payload too large", status_code=413)
+
+        if path.startswith("/admin"):
+            # CSRF/origin guard
+            site = (request.headers.get("sec-fetch-site") or "").lower()
+            if site == "cross-site":
+                return PlainTextResponse("Cross-site request blocked", status_code=403)
+            origin = request.headers.get("origin")
+            host = request.headers.get("host", "")
+            if origin:
+                try:
+                    origin_host = urlparse(origin).netloc.lower()
+                except Exception:
+                    origin_host = ""
+                if origin == "null" or not origin_host or origin_host != host.lower():
+                    return PlainTextResponse("Origin mismatch", status_code=403)
+
+            if path != "/admin/login":
+                if not _is_admin(request):
+                    return RedirectResponse("/admin/login", status_code=302)
+                if not RL.allow(f"adminpost:{ip}", 120, 60):
+                    return PlainTextResponse("Too many requests", status_code=429, headers={"Retry-After": "60"})
+
+    # central auth gate for admin pages
+    if path.startswith("/admin") and path != "/admin/login" and request.method == "GET":
+        if not _is_admin(request):
+            return RedirectResponse("/admin/login", status_code=302)
+
+    response = await call_next(request)
+    response.headers.setdefault("X-Content-Type-Options", "nosniff")
+    response.headers.setdefault("X-Frame-Options", "DENY")
+    response.headers.setdefault("Referrer-Policy", "no-referrer")
+    response.headers.setdefault("Permissions-Policy", "camera=(), microphone=(), geolocation=()")
+    response.headers.setdefault("Cross-Origin-Opener-Policy", "same-origin")
+    response.headers.setdefault("Cross-Origin-Resource-Policy", "same-origin")
+    response.headers.setdefault(
+        "Content-Security-Policy",
+        "default-src 'self'; img-src 'self' data:; style-src 'self' 'unsafe-inline'; "
+        "script-src 'self' 'unsafe-inline'; connect-src 'self'; font-src 'self'; "
+        "frame-ancestors 'none'; base-uri 'self'; form-action 'self'"
+    )
+    if path.startswith("/admin"):
+        response.headers["X-Robots-Tag"] = "noindex, nofollow, noarchive"
+    if path.startswith("/admin") or path.startswith("/api/"):
+        response.headers["Cache-Control"] = "no-store, max-age=0"
+        response.headers["Pragma"] = "no-cache"
+    if request.url.scheme == "https" or (request.headers.get("x-forwarded-proto") or "").lower() == "https":
+        response.headers["Strict-Transport-Security"] = "max-age=31536000; includeSubDomains"
+    return response
+
+# SessionMiddleware must be outermost so request.session is available in the guard above.
+app.add_middleware(
+    SessionMiddleware,
+    secret_key=SECRET_KEY,
+    same_site="lax",
+    https_only=SESSION_COOKIE_SECURE,
+    max_age=SESSION_MAX_AGE,
+)
 
 def db():
     d = SessionLocal()
@@ -106,6 +279,114 @@ def db():
 
 def now():
     return datetime.now(timezone.utc)
+
+def _naive_utc(dt):
+    if dt is None:
+        return None
+    if dt.tzinfo is None:
+        return dt
+    return dt.astimezone(timezone.utc).replace(tzinfo=None)
+
+def _aware_utc(dt):
+    if dt is None:
+        return None
+    if dt.tzinfo is None:
+        return dt.replace(tzinfo=timezone.utc)
+    return dt.astimezone(timezone.utc)
+
+def client_ip(request: Request) -> str:
+    if TRUST_PROXY_HEADERS:
+        xff = request.headers.get("x-forwarded-for", "")
+        if xff:
+            return xff.split(",")[0].strip()[:64] or "unknown"
+    return (request.client.host if request.client else "unknown")[:64]
+
+def hash_password(password: str, iterations: int = 260000) -> str:
+    salt = secrets.token_hex(16)
+    dk = hashlib.pbkdf2_hmac("sha256", password.encode("utf-8"), bytes.fromhex(salt), iterations)
+    return f"pbkdf2_sha256${iterations}${salt}${dk.hex()}"
+
+def verify_password(password: str, stored: str) -> bool:
+    if not stored:
+        return False
+    if stored.startswith("pbkdf2_sha256$"):
+        try:
+            _, it_raw, salt, digest = stored.split("$", 3)
+            iterations = int(it_raw)
+            calc = hashlib.pbkdf2_hmac("sha256", password.encode("utf-8"), bytes.fromhex(salt), iterations).hex()
+            return hmac.compare_digest(calc, digest)
+        except Exception:
+            return False
+    return hmac.compare_digest(password, stored)
+
+def verify_admin_password(password: str) -> bool:
+    return verify_password(password, ADMIN_PASS_HASH or ADMIN_PASS)
+
+class RateLimiter:
+    def __init__(self):
+        self.events = {}
+        self.blocked = {}
+        self.lock = threading.Lock()
+
+    def _prune(self, now_value):
+        if len(self.events) < 5000:
+            return
+        stale = [k for k, q in self.events.items() if not q or q[-1] <= now_value - 3600]
+        for k in stale:
+            self.events.pop(k, None)
+        stale_b = [k for k, until in self.blocked.items() if until <= now_value]
+        for k in stale_b:
+            self.blocked.pop(k, None)
+
+    def allow(self, key: str, limit: int, window: int) -> bool:
+        now_value = time.monotonic()
+        with self.lock:
+            self._prune(now_value)
+            q = self.events.setdefault(key, collections.deque())
+            while q and q[0] <= now_value - window:
+                q.popleft()
+            if len(q) >= limit:
+                return False
+            q.append(now_value)
+            return True
+
+    def note_failure(self, key: str, limit: int, window: int):
+        now_value = time.monotonic()
+        with self.lock:
+            q = self.events.setdefault(key, collections.deque())
+            while q and q[0] <= now_value - window:
+                q.popleft()
+            q.append(now_value)
+            if len(q) >= limit:
+                self.blocked[key] = now_value + window
+
+    def is_blocked(self, key: str) -> bool:
+        now_value = time.monotonic()
+        with self.lock:
+            until = self.blocked.get(key, 0)
+            if until <= now_value:
+                self.blocked.pop(key, None)
+                return False
+            return True
+
+    def reset(self, key: str):
+        with self.lock:
+            self.events.pop(key, None)
+            self.blocked.pop(key, None)
+
+RL = RateLimiter()
+
+def audit(d: Session, action: str, request: Request, detail: str = ""):
+    try:
+        d.add(AuditLog(
+            action=action[:64],
+            actor=ADMIN_USER[:64],
+            ip=client_ip(request),
+            detail=(detail or "")[:500],
+        ))
+        d.commit()
+    except Exception:
+        d.rollback()
 
 def ensure_config(d: Session):
     c = d.get(AppConfig, 1)
@@ -213,102 +494,178 @@ def download_latest():
 # -------- KeyAuth-compatible API --------
 @app.get("/api/1.3/")
 def keyauth_api(request: Request, d: Session = Depends(db)):
-    c = ensure_config(d)
-    t = (request.query_params.get("type") or "").lower()
-    name = request.query_params.get("name", "")
-    ownerid = request.query_params.get("ownerid", "")
-    ver = request.query_params.get("ver", "")
+    ip = client_ip(request)
+    if not RL.allow(f"api:{ip}", 240, 60):
+        return JSONResponse({"success": False, "message": "Too many requests. Try again later."}, status_code=429, headers={"Retry-After": "60"})
 
-    # basic app check (lenient: allow if ownerid matches configured OR env default not changed? no, strict)
-    if ownerid != c.owner_id:
-        return JSONResponse({"success": False, "message": "Invalid owner id"})
-    if name != c.app_name:
-        return JSONResponse({"success": False, "message": "Invalid app name"})
-    # version check: allow configured version or "1.0"
-    if ver and c.app_version and ver != c.app_version:
-        # don't hard fail, many mods use 1.0
-        pass
+    c = ensure_config(d)
+    t = (request.query_params.get("type") or "").lower()[:16]
+    name = (request.query_params.get("name") or "")[:128]
+    ownerid = (request.query_params.get("ownerid") or "")[:128]
+    ver = (request.query_params.get("ver") or "")[:32]
+
+    # constant-time identity check, reject empty/mismatched credentials
+    if not ownerid or not hmac.compare_digest(ownerid, c.owner_id or ""):
+        return JSONResponse({"success": False, "message": "Invalid application"})
+    if not name or not hmac.compare_digest(name, c.app_name or ""):
+        return JSONResponse({"success": False, "message": "Invalid application"})
+    if ver and c.app_version and not hmac.compare_digest(ver, c.app_version):
+        return JSONResponse({"success": False, "message": "Invalid application version"})
 
     if t == "init":
-        sid = secrets.token_hex(16)
-        d.add(SessionRow(sessionid=sid)); d.commit()
-        return JSONResponse({"success": True, "sessionid": sid, "appinfo": {"name": c.app_name, "version": c.app_version, "numUsers": str(d.query(LicenseKey).count()), "numKeys": str(d.query(LicenseKey).count())}})
+        if not RL.allow(f"init:{ip}", 30, 600):
+            return JSONResponse({"success": False, "message": "Too many sessions. Try again later."}, status_code=429, headers={"Retry-After": "60"})
+        sid = secrets.token_hex(32)
+        d.add(SessionRow(sessionid=sid))
+        try:
+            cutoff = _naive_utc(now() - timedelta(hours=24))
+            d.query(SessionRow).filter(SessionRow.created_at < cutoff).delete(synchronize_session=False)
+        except Exception:
+            pass
+        d.commit()
+        total = d.query(LicenseKey).count()
+        return JSONResponse({
+            "success": True,
+            "sessionid": sid,
+            "appinfo": {"name": c.app_name, "version": c.app_version, "numUsers": str(total), "numKeys": str(total)},
+        })
 
     if t == "license":
+        if RL.is_blocked(f"licfail:{ip}"):
+            return JSONResponse({"success": False, "message": "Too many failed attempts. Try again later."}, status_code=429, headers={"Retry-After": "900"})
+        if not RL.allow(f"lic:{ip}", 60, 60):
+            return JSONResponse({"success": False, "message": "Too many requests. Try again later."}, status_code=429, headers={"Retry-After": "60"})
+
         key = (request.query_params.get("key") or "").strip()
         hwid = (request.query_params.get("hwid") or "").strip()
         sessionid = (request.query_params.get("sessionid") or "").strip()
-        if not sessionid or not d.query(SessionRow).filter_by(sessionid=sessionid).first():
+        if not key or len(key) > 128 or not sessionid or len(sessionid) > 128:
+            return JSONResponse({"success": False, "message": "Invalid request"})
+        if not hwid or len(hwid) < 6 or len(hwid) > 128:
+            RL.note_failure(f"licfail:{ip}", 10, 900)
+            return JSONResponse({"success": False, "message": "HWID required"})
+
+        srow = d.query(SessionRow).filter_by(sessionid=sessionid).first()
+        if not srow:
+            RL.note_failure(f"licfail:{ip}", 10, 900)
             return JSONResponse({"success": False, "message": "Invalid session"})
-        k = d.query(LicenseKey).filter_by(key=key).first()
+        created = _aware_utc(srow.created_at)
+        if created and now() - created > timedelta(hours=24):
+            d.delete(srow); d.commit()
+            RL.note_failure(f"licfail:{ip}", 10, 900)
+            return JSONResponse({"success": False, "message": "Session expired"})
+
+        k = d.query(LicenseKey).filter_by(key=key).with_for_update().first()
         if not k:
-            return JSONResponse({"success": False, "message": "Key not found"})
+            RL.note_failure(f"licfail:{ip}", 10, 900)
+            return JSONResponse({"success": False, "message": "Invalid or expired key"})
         if k.banned:
-            return JSONResponse({"success": False, "message": "Key is banned"})
-        exp = k.expires_at
-        if exp and exp.tzinfo is None: exp = exp.replace(tzinfo=timezone.utc)
+            RL.note_failure(f"licfail:{ip}", 10, 900)
+            return JSONResponse({"success": False, "message": "Invalid or expired key"})
+        exp = _aware_utc(k.expires_at)
         if exp and now() > exp:
-            return JSONResponse({"success": False, "message": "Key expired"})
-        # HWID lock
-        if k.hwid and hwid and k.hwid != hwid:
-            return JSONResponse({"success": False, "message": "HWID mismatch. Ask admin for reset."})
-        # activate first use
+            RL.note_failure(f"licfail:{ip}", 10, 900)
+            return JSONResponse({"success": False, "message": "Invalid or expired key"})
+
+        # HWID lock: bound key must match exactly; empty HWID is not a bypass.
+        if k.hwid:
+            if not hmac.compare_digest(k.hwid, hwid):
+                RL.note_failure(f"licfail:{ip}", 10, 900)
+                return JSONResponse({"success": False, "message": "HWID mismatch. Ask admin for reset."})
+        else:
+            k.hwid = hwid
+
         if not k.activated_at:
             k.activated_at = now()
-            if k.duration_days == 0:
-                k.expires_at = None
-            else:
-                k.expires_at = now() + timedelta(days=k.duration_days)
-        if hwid and not k.hwid:
-            k.hwid = hwid
+            k.expires_at = None if k.duration_days == 0 else now() + timedelta(days=k.duration_days)
         k.uses = (k.uses or 0) + 1
-        d.commit()
+        srow.hwid = hwid
+        srow.key = key
+        try:
+            d.commit()
+        except Exception:
+            d.rollback()
+            return JSONResponse({"success": False, "message": "Try again"})
+        RL.reset(f"licfail:{ip}")
         left = timeleft_seconds(k)
         return JSONResponse({
             "success": True,
             "message": "Logged in",
             "info": {
                 "username": "user",
-                "subscriptions": [{"subscription": "default", "expiry": str(int((k.expires_at.timestamp()))) if k.expires_at else "never", "timeleft": left}],
-                "ip": request.client.host if request.client else "",
-                "hwid": k.hwid or hwid,
+                "subscriptions": [{"subscription": "default", "expiry": str(int(k.expires_at.timestamp())) if k.expires_at else "never", "timeleft": left}],
+                "ip": ip,
+                "hwid": k.hwid,
                 "createdate": str(int(k.created_at.timestamp())) if k.created_at else "",
                 "lastlogin": str(int(now().timestamp())),
-            }
+            },
         })
 
-    return JSONResponse({"success": False, "message": f"Invalid type: {t}"})
+    return JSONResponse({"success": False, "message": "Invalid request"})
 
 # -------- Admin --------
 @app.get("/admin/login", response_class=HTMLResponse)
 def admin_login_page(request: Request):
-    return templates.TemplateResponse("login.html", {"request": request, "error": None, "app_name": APP_NAME})
+    if _is_admin(request):
+        return RedirectResponse("/admin", status_code=302)
+    return templates.TemplateResponse("login.html", {"request": request, "error": request.query_params.get("err"), "app_name": APP_NAME})
 
 @app.post("/admin/login")
-def admin_login(request: Request, username: str = Form(...), password: str = Form(...)):
-    if username == ADMIN_USER and password == ADMIN_PASS:
+def admin_login(request: Request, username: str = Form(...), password: str = Form(...), d: Session = Depends(db)):
+    ip = client_ip(request)
+    username = (username or "").strip()[:128]
+    password = (password or "")[:256]
+    if not RL.allow(f"login:{ip}", 10, 60):
+        audit(d, "login_rate_limited", request, "too many requests")
+        return templates.TemplateResponse("login.html", {"request": request, "error": "Too many attempts. Try again later.", "app_name": APP_NAME}, status_code=429)
+    remaining = _login_blocked(ip, username, d)
+    if remaining > 0:
+        audit(d, "login_locked", request, f"user={username} wait={remaining}s")
+        return templates.TemplateResponse("login.html", {"request": request, "error": "Too many failed attempts. Try again later.", "app_name": APP_NAME}, status_code=429)
+
+    ok_user = hmac.compare_digest(username, ADMIN_USER)
+    ok_pass = verify_admin_password(password)
+    if ok_user and ok_pass:
+        _clear_login_failures(ip, username, d)
+        request.session.clear()
         request.session["admin"] = True
+        request.session["u"] = ADMIN_USER
+        request.session["ts"] = int(time.time())
+        request.session["ip"] = ip
+        request.session["ua"] = hashlib.sha256((request.headers.get("user-agent","")[:200]).encode()).hexdigest()[:16]
+        audit(d, "login_ok", request, f"user={username}")
         return RedirectResponse("/admin", status_code=302)
-    return templates.TemplateResponse("login.html", {"request": request, "error": "Wrong username/password", "app_name": APP_NAME})
+
+    _record_login_failure(ip, username, d)
+    audit(d, "login_fail", request, f"user={username}")
+    return templates.TemplateResponse("login.html", {"request": request, "error": "Wrong username/password", "app_name": APP_NAME}, status_code=401)
 
 @app.get("/admin/logout")
-def admin_logout(request: Request):
+def admin_logout(request: Request, d: Session = Depends(db)):
+    if _is_admin(request):
+        audit(d, "logout", request, "admin logout")
     request.session.clear()
     return RedirectResponse("/admin/login", status_code=302)
 
 @app.get("/admin", response_class=HTMLResponse)
 def admin_dash(request: Request, d: Session = Depends(db)):
-    if not request.session.get("admin"): return RedirectResponse("/admin/login", status_code=302)
+    redir = admin_required(request)
+    if redir: return redir
     c = ensure_config(d)
     keys = d.query(LicenseKey).order_by(LicenseKey.id.desc()).limit(300).all()
     rows = []
     for k in keys:
-        exp = k.expires_at
-        if exp and exp.tzinfo is None: exp = exp.replace(tzinfo=timezone.utc)
+        exp = _aware_utc(k.expires_at)
         status = "banned" if k.banned else ("expired" if exp and now()>exp else ("active" if k.activated_at else "unused"))
         left = timeleft_seconds(k) if status in ("active","unused") else 0
         rows.append({"id":k.id,"key":k.key,"note":k.note,"days":k.duration_days,"status":status,"hwid":k.hwid or "","uses":k.uses or 0,"created":k.created_at.strftime('%Y-%m-%d %H:%M') if k.created_at else "", "expires": exp.strftime('%Y-%m-%d %H:%M') if exp else ("lifetime" if k.duration_days==0 else "on first use"), "left": left//86400})
     root = str(request.base_url).rstrip("/")
+    if TRUST_PROXY_HEADERS:
+        proto = (request.headers.get("x-forwarded-proto") or request.url.scheme or "https").split(",")[0].strip()
+        host = (request.headers.get("x-forwarded-host") or request.headers.get("host") or request.url.netloc).split(",")[0].strip()
+        if proto and host:
+            root = f"{proto}://{host}"
+    audit_count = d.query(AuditLog).count()
     ctx = {
         "request": request,
         "app_name": c.app_name,
@@ -323,6 +680,7 @@ def admin_dash(request: Request, d: Session = Depends(db)):
         "err": request.query_params.get("err", ""),
         "highlight": request.query_params.get("highlight", ""),
         "db_kind": "postgresql" if DB_URL.startswith("postgresql") else "sqlite",
+        "audit_count": audit_count,
     }
     return templates.TemplateResponse("admin.html", ctx)
 
@@ -337,7 +695,8 @@ def admin_create(
     days_custom_view: Optional[int] = Form(None),
     d: Session = Depends(db),
 ):
-    if not request.session.get("admin"): return RedirectResponse("/admin/login", status_code=302)
+    redir = admin_required(request)
+    if redir: return redir
     if (custom_key or "").strip() and days_custom_view is not None:
         days = days_custom_view
     days = max(0, min(36500, int(days)))
@@ -348,79 +707,106 @@ def admin_create(
         return RedirectResponse("/admin?err=" + str(exc).replace(" ", "+"), status_code=302)
 
     if wanted:
-        if d.query(LicenseKey).filter_by(key=wanted).first():
+        exists = d.query(LicenseKey).filter_by(key=wanted).first()
+        if exists:
             return RedirectResponse("/admin?err=That+custom+key+already+exists", status_code=302)
         k = LicenseKey(key=wanted, duration_days=days, note=note)
-        d.add(k); d.commit(); d.refresh(k)
+        d.add(k)
+        try:
+            d.commit(); d.refresh(k)
+        except IntegrityError:
+            d.rollback()
+            return RedirectResponse("/admin?err=That+custom+key+already+exists", status_code=302)
+        audit(d, "key_create_custom", request, f"key={wanted[:48]} days={days}")
         return RedirectResponse(f"/admin?msg=Custom+key+created&highlight={k.id}", status_code=302)
 
     amount = max(1, min(100, int(amount)))
     prefix = ''.join(ch for ch in prefix.upper() if ch.isalnum())[:8] or "ZRVX"
-    created = 0
+    batch = set()
     for _ in range(amount):
-        for _try in range(10):
+        for _try in range(12):
             key = gen_key(prefix, days)
-            if not d.query(LicenseKey).filter_by(key=key).first():
-                d.add(LicenseKey(key=key, duration_days=days, note=note))
-                created += 1
-                break
-    d.commit()
+            if key in batch or d.query(LicenseKey).filter_by(key=key).first():
+                continue
+            batch.add(key)
+            d.add(LicenseKey(key=key, duration_days=days, note=note))
+            break
+    try:
+        d.commit()
+    except IntegrityError:
+        d.rollback()
+        return RedirectResponse("/admin?err=Could+not+create+keys", status_code=302)
+    created = len(batch)
+    audit(d, "key_create_random", request, f"count={created} days={days} prefix={prefix}")
     return RedirectResponse(f"/admin?msg={created}+keys+created", status_code=302)
 
 @app.post("/admin/reset-hwid/{key_id}")
 def admin_reset_hwid(key_id: int, request: Request, d: Session = Depends(db)):
-    if not request.session.get("admin"): return RedirectResponse("/admin/login", status_code=302)
+    redir = admin_required(request)
+    if redir: return redir
     k = d.get(LicenseKey, key_id)
     if k:
         k.hwid = ""
         d.commit()
-    return RedirectResponse("/admin", status_code=302)
+        audit(d, "key_reset_hwid", request, f"id={key_id}")
+    return RedirectResponse("/admin?msg=HWID+reset" if k else "/admin?err=Key+not+found", status_code=302)
 
 @app.post("/admin/ban/{key_id}")
 def admin_ban(key_id: int, request: Request, d: Session = Depends(db)):
-    if not request.session.get("admin"): return RedirectResponse("/admin/login", status_code=302)
+    redir = admin_required(request)
+    if redir: return redir
     k = d.get(LicenseKey, key_id)
     if k:
         k.banned = not k.banned
         d.commit()
-    return RedirectResponse("/admin", status_code=302)
+        audit(d, "key_ban_toggle", request, f"id={key_id} banned={k.banned}")
+    return RedirectResponse("/admin?msg=Key+updated" if k else "/admin?err=Key+not+found", status_code=302)
 
 @app.post("/admin/delete/{key_id}")
 def admin_delete(key_id: int, request: Request, d: Session = Depends(db)):
-    if not request.session.get("admin"): return RedirectResponse("/admin/login", status_code=302)
+    redir = admin_required(request)
+    if redir: return redir
     k = d.get(LicenseKey, key_id)
     if k:
+        keyv = k.key[:48]
         d.delete(k); d.commit()
-    return RedirectResponse("/admin", status_code=302)
+        audit(d, "key_delete", request, f"id={key_id} key={keyv}")
+    return RedirectResponse("/admin?msg=Key+deleted" if k else "/admin?err=Key+not+found", status_code=302)
 
 @app.post("/admin/extend/{key_id}")
 def admin_extend(key_id: int, request: Request, days: int = Form(30), d: Session = Depends(db)):
-    if not request.session.get("admin"): return RedirectResponse("/admin/login", status_code=302)
+    redir = admin_required(request)
+    if redir: return redir
     k = d.get(LicenseKey, key_id)
     if k:
-        base = k.expires_at
-        if base and base.tzinfo is None: base = base.replace(tzinfo=timezone.utc)
+        days = max(1, min(36500, int(days)))
+        base = _aware_utc(k.expires_at)
         if not base or base < now(): base = now()
-        k.expires_at = base + timedelta(days=max(1,int(days)))
+        k.expires_at = base + timedelta(days=days)
         k.banned = False
         d.commit()
-    return RedirectResponse("/admin", status_code=302)
+        audit(d, "key_extend", request, f"id={key_id} days={days}")
+    return RedirectResponse("/admin?msg=Key+extended" if k else "/admin?err=Key+not+found", status_code=302)
 
 @app.post("/admin/set-config")
 def admin_set_config(request: Request, app_name: str = Form(...), owner_id: str = Form(...), app_version: str = Form("1.0"), d: Session = Depends(db)):
-    if not request.session.get("admin"): return RedirectResponse("/admin/login", status_code=302)
+    redir = admin_required(request)
+    if redir: return redir
     c = ensure_config(d)
-    c.app_name = app_name.strip() or c.app_name
-    c.owner_id = owner_id.strip() or c.owner_id
-    c.app_version = app_version.strip() or c.app_version
+    c.app_name = (app_name or "").strip()[:64] or c.app_name
+    c.owner_id = (owner_id or "").strip()[:128] or c.owner_id
+    c.app_version = (app_version or "").strip()[:32] or c.app_version
     d.commit()
-    return RedirectResponse("/admin", status_code=302)
+    audit(d, "config_update", request, "app config updated")
+    return RedirectResponse("/admin?msg=Config+saved", status_code=302)
 
 @app.get("/admin/export")
 def admin_export(request: Request, d: Session = Depends(db)):
-    if not request.session.get("admin"): return RedirectResponse("/admin/login", status_code=302)
-    keys = d.query(LicenseKey).all()
+    redir = admin_required(request)
+    if redir: return redir
+    keys = d.query(LicenseKey).order_by(LicenseKey.id.desc()).all()
     out = []
     for k in keys:
         out.append({"key":k.key,"note":k.note,"days":k.duration_days,"hwid":k.hwid,"banned":k.banned,"activated_at":str(k.activated_at) if k.activated_at else None,"expires_at":str(k.expires_at) if k.expires_at else None})
+    audit(d, "export", request, f"keys={len(out)}")
     return JSONResponse({"owner_id": ensure_config(d).owner_id, "app_name": ensure_config(d).app_name, "keys": out})
