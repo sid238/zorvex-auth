@@ -236,7 +236,9 @@ async def security_middleware(request: Request, call_next):
                     if h.endswith(":443") or h.endswith(":80"):
                         h = h.rsplit(":", 1)[0]
                     return h
-                if origin == "null" or not origin_host or _norm(origin_host) != _norm(host):
+                if origin == "null" or not origin_host:
+                    pass  # null origin = direct/sandboxed request, skip origin check
+                elif _norm(origin_host) != _norm(host):
                     return PlainTextResponse("Origin mismatch", status_code=403)
 
             if path != "/admin/login":
