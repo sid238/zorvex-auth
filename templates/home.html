@@ -3,27 +3,97 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>{{ app_name }} · API</title>
+<title>{{ app_name }}</title>
 <style>
-:root{--bg:#05080b;--neon:#00ffb2;--pink:#ff2d78;--txt:#e8fff7;--dim:#7fa89a}
-*{box-sizing:border-box}body{margin:0;min-height:100vh;background:radial-gradient(900px 500px at 50% -10%,#0b2a22 0%,#05080b 55%,#040609 100%);color:var(--txt);font-family:ui-sans-serif,system-ui,sans-serif;display:grid;place-items:center;padding:24px}
-.card{max-width:520px;width:100%;background:#0a1217;border:1px solid #173027;border-radius:22px;padding:30px;text-align:center;box-shadow:0 24px 80px #000a}
-.logo{width:64px;height:64px;margin:0 auto 14px;border-radius:18px;background:#081b15;border:1px solid #1c4b3b;display:grid;place-items:center;font-weight:900;font-size:31px;color:var(--neon);box-shadow:0 0 50px #00ffb233}
-h1{margin:0;font-size:22px;letter-spacing:.14em}
-p{color:var(--dim);font-size:13px;line-height:1.6}
-.pill{display:inline-block;margin:8px 4px;padding:6px 10px;border-radius:999px;background:#06231a;border:1px solid #1d5a44;color:var(--neon);font-size:11px;letter-spacing:.1em}
-a{display:inline-block;margin-top:18px;padding:13px 22px;border-radius:12px;background:linear-gradient(90deg,#00ffb2,#00c98a);color:#00130d;text-decoration:none;font-weight:800;font-size:12px;letter-spacing:.1em}
-.stat{display:flex;gap:10px;justify-content:center;margin-top:16px}.stat div{background:#071016;border:1px solid #143529;border-radius:12px;padding:12px 18px}.stat b{display:block;color:var(--neon);font-size:20px}.stat span{font-size:10px;color:var(--dim);letter-spacing:.12em}
+  :root{
+    --bg:#101112; --surface:#17181a; --surface-2:#1d1f22; --line:rgba(255,255,255,.08);
+    --text:#f2f2ef; --muted:#a7a7a2; --soft:#7f807c; --accent:#7ee081; --accent-ink:#102311;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;min-height:100vh;background:var(--bg);color:var(--text);font:15px/1.5 ui-sans-serif,system-ui,-apple-system,Segoe UI,Roboto,Helvetica,Arial,sans-serif}
+  .wrap{max-width:1120px;margin:0 auto;padding:24px}
+  .nav{display:flex;align-items:center;justify-content:space-between;gap:16px;padding:8px 0 24px}
+  .brand{display:flex;align-items:center;gap:12px;text-decoration:none;color:inherit}
+  .mark{width:36px;height:36px;border-radius:10px;background:var(--surface-2);border:1px solid var(--line);display:grid;place-items:center;color:var(--accent);font-weight:600;font-size:16px;letter-spacing:.02em}
+  .brand-name{font-size:15px;font-weight:500;letter-spacing:.01em}
+  .brand-sub{display:block;font-size:12px;color:var(--muted);margin-top:1px}
+  .nav-links{display:flex;align-items:center;gap:20px}
+  .nav-links a{color:var(--muted);text-decoration:none;font-size:14px}
+  .nav-links a:hover{color:var(--text)}
+  .btn{display:inline-flex;align-items:center;justify-content:center;padding:10px 16px;border-radius:10px;border:1px solid transparent;background:var(--accent);color:var(--accent-ink);font-size:14px;font-weight:500;text-decoration:none}
+  .btn:hover{filter:brightness(.96)}
+  .hero{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,.9fr);gap:24px;align-items:end;padding:40px 0 24px}
+  @media (max-width:860px){.hero{grid-template-columns:1fr;padding-top:24px}.nav-links .hide-sm{display:none}}
+  .eyebrow{display:inline-flex;align-items:center;gap:8px;font-size:12px;color:var(--muted);letter-spacing:.06em;text-transform:uppercase;margin-bottom:16px}
+  .dot{width:7px;height:7px;border-radius:50%;background:var(--accent)}
+  h1{margin:0;font-size:clamp(36px,6vw,64px);line-height:1.02;letter-spacing:-.03em;font-weight:500;max-width:760px}
+  .lead{margin:20px 0 0;max-width:560px;color:var(--muted);font-size:17px;line-height:1.7}
+  .actions{display:flex;align-items:center;gap:16px;margin-top:28px;flex-wrap:wrap}
+  .link{color:var(--text);text-decoration:none;font-size:14px;border-bottom:1px solid rgba(255,255,255,.18);padding-bottom:2px}
+  .panel{background:var(--surface);border:1px solid var(--line);border-radius:20px;padding:20px}
+  .panel-label{font-size:11px;color:var(--soft);letter-spacing:.08em;text-transform:uppercase;margin-bottom:16px}
+  .stat-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+  .stat{padding:16px;border-radius:14px;background:var(--surface-2);border:1px solid var(--line)}
+  .stat-value{font-size:28px;line-height:1;font-weight:500;font-variant-numeric:tabular-nums}
+  .stat-name{margin-top:8px;font-size:12px;color:var(--muted)}
+  .list{margin-top:12px;display:grid;gap:8px}
+  .row{display:flex;justify-content:space-between;gap:16px;padding:12px 0;border-top:1px solid var(--line);font-size:13px}
+  .row span{color:var(--muted)}
+  .row code{font:12px/1.4 ui-monospace,SFMono-Regular,Menlo,monospace;color:#d9d9d5}
+  .foot{margin-top:32px;padding:20px 0 8px;border-top:1px solid var(--line);display:flex;justify-content:space-between;gap:16px;flex-wrap:wrap;color:var(--soft);font-size:12px}
 </style>
 </head>
 <body>
-<div class="card">
-  <div class="logo">Z</div>
-  <h1>ᎶᎢ┆ZORVEX AUTH</h1>
-  <p>Private key licensing server for Zorvex clients.<br>KeyAuth 1.3 compatible · HWID lock · Admin panel.</p>
-  <div class="stat"><div><b>{{ total }}</b><span>KEYS</span></div><div><b>{{ active }}</b><span>UNBANNED</span></div></div>
-  <div><span class="pill">OWNER {{ owner_id }}</span><span class="pill">API /api/1.3/</span></div>
-  <a href="/admin">OPEN ADMIN PANEL</a>
-</div>
+  <div class="wrap">
+    <div class="nav">
+      <a class="brand" href="/">
+        <div class="mark">Z</div>
+        <div>
+          <div class="brand-name">Zorvex</div>
+          <span class="brand-sub">License control</span>
+        </div>
+      </a>
+      <div class="nav-links">
+        <a class="hide-sm" href="/health">Status</a>
+        <a class="btn" href="/admin">Open admin</a>
+      </div>
+    </div>
+
+    <div class="hero">
+      <div>
+        <div class="eyebrow"><span class="dot"></span>Private licensing</div>
+        <h1>Keys, devices, and access in one place.</h1>
+        <p class="lead">Issue licenses, lock them to a device, reset hardware when a user changes phones, and keep the app login under your control.</p>
+        <div class="actions">
+          <a class="btn" href="/admin">Go to dashboard</a>
+          <a class="link" href="/health">Check service health</a>
+        </div>
+      </div>
+
+      <div class="panel">
+        <div class="panel-label">Workspace</div>
+        <div class="stat-grid">
+          <div class="stat">
+            <div class="stat-value">{{ total }}</div>
+            <div class="stat-name">Total keys</div>
+          </div>
+          <div class="stat">
+            <div class="stat-value">{{ active }}</div>
+            <div class="stat-name">Available keys</div>
+          </div>
+        </div>
+        <div class="list">
+          <div class="row"><span>Owner ID</span><code>{{ owner_id }}</code></div>
+          <div class="row"><span>App</span><code>{{ app_name }}</code></div>
+          <div class="row"><span>Auth endpoint</span><code>/api/1.3/</code></div>
+        </div>
+      </div>
+    </div>
+
+    <div class="foot">
+      <div>Zorvex panel</div>
+      <div>Admin access required for key management</div>
+    </div>
+  </div>
 </body>
 </html>

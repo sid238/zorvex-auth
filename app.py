@@ -3,7 +3,7 @@ from datetime import datetime, timedelta, timezone
 from typing import Optional
 
 from fastapi import FastAPI, Request, Form, Depends, HTTPException
-from fastapi.responses import HTMLResponse, RedirectResponse, JSONResponse, PlainTextResponse
+from fastapi.responses import HTMLResponse, RedirectResponse, JSONResponse, PlainTextResponse, FileResponse
 from fastapi.templating import Jinja2Templates
 from starlette.middleware.sessions import SessionMiddleware
 from sqlalchemy import create_engine, Column, Integer, String, Boolean, DateTime, Text
@@ -119,6 +119,38 @@ def home(request: Request, d: Session = Depends(db)):
 @app.get("/health")
 def health():
     return {"ok": True, "app": APP_NAME, "ts": int(time.time())}
+
+# Update manifest for APK (GitHubUpdater-compatible).
+# Override with env vars when you publish a new build.
+UPDATE_VERSION_CODE = int(os.getenv("UPDATE_VERSION_CODE", "29"))
+UPDATE_VERSION_NAME = os.getenv("UPDATE_VERSION_NAME", "2.0.8")
+UPDATE_APK_URL = os.getenv(
+    "UPDATE_APK_URL",
+    "https://github.com/sid238/zorvex-auth/releases/download/v2.0.8/Zorvex_2.0.8.apk",
+)
+UPDATE_MESSAGE = os.getenv("UPDATE_MESSAGE", "Zorvex panel update available.")
+
+def _update_payload():
+    return {
+        "versionCode": UPDATE_VERSION_CODE,
+        "versionName": UPDATE_VERSION_NAME,
+        "url": UPDATE_APK_URL,
+        "message": UPDATE_MESSAGE,
+        "force": False,
+        "inAppDownload": True,
+    }
+
+@app.get("/update.json")
+def update_manifest():
+    return JSONResponse(_update_payload())
+
+@app.get("/update-api.json")
+def update_api_manifest():
+    return JSONResponse(_update_payload())
+
+@app.get("/downloads/latest.apk")
+def download_latest():
+    return RedirectResponse(UPDATE_APK_URL, status_code=302)
 
 # -------- KeyAuth-compatible API --------
 @app.get("/api/1.3/")

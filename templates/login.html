@@ -3,39 +3,53 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>{{ app_name }} · Admin Login</title>
+<title>Sign in · {{ app_name }}</title>
 <style>
-:root{--bg:#05080b;--card:#0b1218;--line:#173027;--neon:#00ffb2;--pink:#ff2d78;--txt:#e8fff7;--dim:#7fa89a}
-*{box-sizing:border-box}body{margin:0;min-height:100vh;background:radial-gradient(900px 500px at 50% -10%,#0b2a22 0%,#05080b 55%,#040609 100%);color:var(--txt);font-family:ui-sans-serif,system-ui,-apple-system,Segoe UI,Roboto,sans-serif;display:grid;place-items:center;padding:24px}
-.wrap{width:100%;max-width:430px}
-.brand{display:flex;align-items:center;gap:12px;justify-content:center;margin-bottom:18px}
-.logo{width:54px;height:54px;border-radius:15px;background:linear-gradient(145deg,#0c2a22,#071016);border:1px solid #1c4b3b;display:grid;place-items:center;font-weight:900;font-size:26px;color:var(--neon);box-shadow:0 0 40px #00ffb233}
-.brand h1{font-size:20px;margin:0;letter-spacing:.14em}
-.brand p{margin:2px 0 0;color:var(--dim);font-size:11px;letter-spacing:.18em}
-.card{background:linear-gradient(180deg,#0c151b,#081015);border:1px solid var(--line);border-radius:20px;padding:26px;box-shadow:0 24px 80px #000a}
-label{display:block;font-size:11px;letter-spacing:.16em;color:var(--dim);margin:14px 0 7px}
-input{width:100%;padding:13px 14px;border-radius:12px;border:1px solid #1b3a30;background:#050b0f;color:var(--txt);font-size:15px;outline:none}
-input:focus{border-color:var(--neon);box-shadow:0 0 0 3px #00ffb21a}
-button{width:100%;margin-top:20px;padding:14px;border:0;border-radius:12px;background:linear-gradient(90deg,#00ffb2,#00c98a);color:#00130d;font-weight:800;letter-spacing:.1em;font-size:13px;cursor:pointer}
-button:active{transform:translateY(1px)}
-.err{margin-top:14px;padding:11px 13px;border-radius:10px;background:#2a0a14;border:1px solid #5c1730;color:#ff9cbb;font-size:13px}
-.foot{text-align:center;color:#4f6f64;font-size:11px;margin-top:16px;letter-spacing:.12em}
+  :root{
+    --bg:#101112; --surface:#17181a; --surface-2:#1d1f22; --line:rgba(255,255,255,.08);
+    --text:#f2f2ef; --muted:#a7a7a2; --soft:#7f807c; --accent:#7ee081; --accent-ink:#102311;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;min-height:100vh;background:var(--bg);color:var(--text);font:15px/1.5 ui-sans-serif,system-ui,-apple-system,Segoe UI,Roboto,Helvetica,Arial,sans-serif;display:grid;place-items:center;padding:24px}
+  .shell{width:100%;max-width:440px}
+  .brand{display:flex;align-items:center;gap:12px;margin-bottom:28px}
+  .mark{width:36px;height:36px;border-radius:10px;background:var(--surface-2);border:1px solid var(--line);display:grid;place-items:center;color:var(--accent);font-weight:600;font-size:16px}
+  .brand-name{font-size:15px;font-weight:500}
+  .brand-sub{display:block;font-size:12px;color:var(--muted);margin-top:1px}
+  .card{background:var(--surface);border:1px solid var(--line);border-radius:20px;padding:28px}
+  h1{margin:0 0 6px;font-size:22px;line-height:1.2;font-weight:500;letter-spacing:-.01em}
+  .sub{margin:0 0 24px;color:var(--muted);font-size:14px}
+  label{display:block;font-size:12px;color:var(--muted);margin:16px 0 7px}
+  input{width:100%;padding:12px 13px;border-radius:10px;border:1px solid var(--line);background:#111214;color:var(--text);font-size:15px;outline:none}
+  input:focus{border-color:rgba(126,224,129,.55);box-shadow:0 0 0 3px rgba(126,224,129,.12)}
+  button{width:100%;margin-top:22px;padding:12px 14px;border:0;border-radius:10px;background:var(--accent);color:var(--accent-ink);font-size:14px;font-weight:600;cursor:pointer}
+  button:hover{filter:brightness(.96)}
+  .err{margin-top:16px;padding:11px 12px;border-radius:10px;background:rgba(255,93,143,.09);border:1px solid rgba(255,93,143,.25);color:#ff9cbb;font-size:13px}
+  .foot{margin-top:18px;text-align:center;color:var(--soft);font-size:12px}
 </style>
 </head>
 <body>
-<div class="wrap">
-  <div class="brand"><div class="logo">Z</div><div><h1>ᎶᎢ┆ZORVEX</h1><p>KEY AUTH CONTROL</p></div></div>
-  <div class="card">
-    <form method="post" action="/admin/login" autocomplete="off">
-      <label>ADMIN USER</label>
-      <input name="username" placeholder="zorvex" required>
-      <label>PASSWORD</label>
-      <input name="password" type="password" placeholder="••••••••" required>
-      <button type="submit">ENTER CONTROL PANEL</button>
-    </form>
-    {% if error %}<div class="err">{{ error }}</div>{% endif %}
+  <div class="shell">
+    <div class="brand">
+      <div class="mark">Z</div>
+      <div>
+        <div class="brand-name">Zorvex</div>
+        <span class="brand-sub">License control</span>
+      </div>
+    </div>
+    <div class="card">
+      <h1>Sign in to the panel</h1>
+      <p class="sub">Use the admin credentials configured on this server.</p>
+      <form method="post" action="/admin/login" autocomplete="off">
+        <label for="u">Username</label>
+        <input id="u" name="username" placeholder="zorvex" required>
+        <label for="p">Password</label>
+        <input id="p" name="password" type="password" placeholder="Enter password" required>
+        <button type="submit">Sign in</button>
+      </form>
+      {% if error %}<div class="err">{{ error }}</div>{% endif %}
+    </div>
+    <div class="foot">Zorvex admin</div>
   </div>
-  <div class="foot">RENDER · FASTAPI · SQLITE / POSTGRES</div>
-</div>
 </body>
 </html>
