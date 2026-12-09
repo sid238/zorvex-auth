@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>{{ app_name }} · Admin Login</title>
+<style>
+:root{--bg:#05080b;--card:#0b1218;--line:#173027;--neon:#00ffb2;--pink:#ff2d78;--txt:#e8fff7;--dim:#7fa89a}
+*{box-sizing:border-box}body{margin:0;min-height:100vh;background:radial-gradient(900px 500px at 50% -10%,#0b2a22 0%,#05080b 55%,#040609 100%);color:var(--txt);font-family:ui-sans-serif,system-ui,-apple-system,Segoe UI,Roboto,sans-serif;display:grid;place-items:center;padding:24px}
+.wrap{width:100%;max-width:430px}
+.brand{display:flex;align-items:center;gap:12px;justify-content:center;margin-bottom:18px}
+.logo{width:54px;height:54px;border-radius:15px;background:linear-gradient(145deg,#0c2a22,#071016);border:1px solid #1c4b3b;display:grid;place-items:center;font-weight:900;font-size:26px;color:var(--neon);box-shadow:0 0 40px #00ffb233}
+.brand h1{font-size:20px;margin:0;letter-spacing:.14em}
+.brand p{margin:2px 0 0;color:var(--dim);font-size:11px;letter-spacing:.18em}
+.card{background:linear-gradient(180deg,#0c151b,#081015);border:1px solid var(--line);border-radius:20px;padding:26px;box-shadow:0 24px 80px #000a}
+label{display:block;font-size:11px;letter-spacing:.16em;color:var(--dim);margin:14px 0 7px}
+input{width:100%;padding:13px 14px;border-radius:12px;border:1px solid #1b3a30;background:#050b0f;color:var(--txt);font-size:15px;outline:none}
+input:focus{border-color:var(--neon);box-shadow:0 0 0 3px #00ffb21a}
+button{width:100%;margin-top:20px;padding:14px;border:0;border-radius:12px;background:linear-gradient(90deg,#00ffb2,#00c98a);color:#00130d;font-weight:800;letter-spacing:.1em;font-size:13px;cursor:pointer}
+button:active{transform:translateY(1px)}
+.err{margin-top:14px;padding:11px 13px;border-radius:10px;background:#2a0a14;border:1px solid #5c1730;color:#ff9cbb;font-size:13px}
+.foot{text-align:center;color:#4f6f64;font-size:11px;margin-top:16px;letter-spacing:.12em}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="brand"><div class="logo">Z</div><div><h1>ᎶᎢ┆ZORVEX</h1><p>KEY AUTH CONTROL</p></div></div>
+  <div class="card">
+    <form method="post" action="/admin/login" autocomplete="off">
+      <label>ADMIN USER</label>
+      <input name="username" placeholder="zorvex" required>
+      <label>PASSWORD</label>
+      <input name="password" type="password" placeholder="••••••••" required>
+      <button type="submit">ENTER CONTROL PANEL</button>
+    </form>
+    {% if error %}<div class="err">{{ error }}</div>{% endif %}
+  </div>
+  <div class="foot">RENDER · FASTAPI · SQLITE / POSTGRES</div>
+</div>
+</body>
+</html>

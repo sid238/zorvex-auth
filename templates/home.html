@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>{{ app_name }} · API</title>
+<style>
+:root{--bg:#05080b;--neon:#00ffb2;--pink:#ff2d78;--txt:#e8fff7;--dim:#7fa89a}
+*{box-sizing:border-box}body{margin:0;min-height:100vh;background:radial-gradient(900px 500px at 50% -10%,#0b2a22 0%,#05080b 55%,#040609 100%);color:var(--txt);font-family:ui-sans-serif,system-ui,sans-serif;display:grid;place-items:center;padding:24px}
+.card{max-width:520px;width:100%;background:#0a1217;border:1px solid #173027;border-radius:22px;padding:30px;text-align:center;box-shadow:0 24px 80px #000a}
+.logo{width:64px;height:64px;margin:0 auto 14px;border-radius:18px;background:#081b15;border:1px solid #1c4b3b;display:grid;place-items:center;font-weight:900;font-size:31px;color:var(--neon);box-shadow:0 0 50px #00ffb233}
+h1{margin:0;font-size:22px;letter-spacing:.14em}
+p{color:var(--dim);font-size:13px;line-height:1.6}
+.pill{display:inline-block;margin:8px 4px;padding:6px 10px;border-radius:999px;background:#06231a;border:1px solid #1d5a44;color:var(--neon);font-size:11px;letter-spacing:.1em}
+a{display:inline-block;margin-top:18px;padding:13px 22px;border-radius:12px;background:linear-gradient(90deg,#00ffb2,#00c98a);color:#00130d;text-decoration:none;font-weight:800;font-size:12px;letter-spacing:.1em}
+.stat{display:flex;gap:10px;justify-content:center;margin-top:16px}.stat div{background:#071016;border:1px solid #143529;border-radius:12px;padding:12px 18px}.stat b{display:block;color:var(--neon);font-size:20px}.stat span{font-size:10px;color:var(--dim);letter-spacing:.12em}
+</style>
+</head>
+<body>
+<div class="card">
+  <div class="logo">Z</div>
+  <h1>ᎶᎢ┆ZORVEX AUTH</h1>
+  <p>Private key licensing server for Zorvex clients.<br>KeyAuth 1.3 compatible · HWID lock · Admin panel.</p>
+  <div class="stat"><div><b>{{ total }}</b><span>KEYS</span></div><div><b>{{ active }}</b><span>UNBANNED</span></div></div>
+  <div><span class="pill">OWNER {{ owner_id }}</span><span class="pill">API /api/1.3/</span></div>
+  <a href="/admin">OPEN ADMIN PANEL</a>
+</div>
+</body>
+</html>
