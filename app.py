@@ -29,7 +29,7 @@ def _load_local_env():
 
 _load_local_env()
 
-APP_NAME = os.getenv("APP_NAME", "Zorvex Panel")
+APP_NAME = os.getenv("APP_NAME", "Lucifer Panel")
 OWNER_ID = os.getenv("OWNER_ID") or secrets.token_hex(8)
 APP_VERSION = os.getenv("APP_VERSION", "1.0")
 ADMIN_USER = os.getenv("ADMIN_USER", "zorvex")
@@ -404,6 +404,17 @@ def ensure_config(d: Session):
     if not c:
         c = AppConfig(id=1, owner_id=OWNER_ID, app_name=APP_NAME, app_version=APP_VERSION)
         d.add(c); d.commit(); d.refresh(c)
+    else:
+        # Keep config in sync with env vars (for rebranding)
+        changed = False
+        if c.app_name != APP_NAME:
+            c.app_name = APP_NAME; changed = True
+        if c.owner_id != OWNER_ID and OWNER_ID:
+            c.owner_id = OWNER_ID; changed = True
+        if c.app_version != APP_VERSION:
+            c.app_version = APP_VERSION; changed = True
+        if changed:
+            d.commit()
     return c
 
 KEY_RE = re.compile(r'^[A-Za-z0-9][A-Za-z0-9._-]{3,63}$')
