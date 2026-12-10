@@ -9,6 +9,10 @@ on:
         description: "Build + verify only (publish nahi)"
         type: boolean
         default: false
+      force:
+        description: "Force build (upstream unchanged bhi)"
+        type: boolean
+        default: false
 
 concurrency:
   group: auto-update
@@ -75,5 +79,6 @@ jobs:
           export ZIPALIGN="$ANDROID_BT/zipalign"
           export PATH="$ANDROID_BT:$PATH"
           FLAG=""
-          if [ "${{ github.event.inputs.dry_run }}" = "true" ]; then FLAG="--dry-run"; fi
+          if [ "${{ github.event.inputs.dry_run }}" = "true" ]; then FLAG="$FLAG --dry-run"; fi
+          if [ "${{ github.event.inputs.force }}" = "true" ]; then FLAG="$FLAG --force"; fi
           python3 .github/scripts/auto_update.py $FLAG
