@@ -65,6 +65,11 @@ class AppConfig(Base):
     owner_id = Column(String, default="")
     app_name = Column(String, default="")
     app_version = Column(String, default="1.0")
+    update_version_code = Column(Integer, nullable=True)
+    update_version_name = Column(String, default="")
+    update_apk_url = Column(String, default="")
+    update_message = Column(String, default="")
+    update_force = Column(Boolean, default=False)
 
 class LicenseKey(Base):
     __tablename__ = "keys"
@@ -110,15 +115,28 @@ Base.metadata.create_all(engine)
 
 def _migrate():
     with engine.begin() as conn:
-        cols = set()
-        if engine.dialect.name == "sqlite":
-            rows = conn.execute(text("PRAGMA table_info(keys)")).fetchall()
-            cols = {r[1] for r in rows}
-        else:
-            rows = conn.execute(text("SELECT column_name FROM information_schema.columns WHERE table_name='keys'")).fetchall()
-            cols = {r[0] for r in rows}
+        def _cols(table):
+            if engine.dialect.name == "sqlite":
+                rows = conn.execute(text(f"PRAGMA table_info({table})")).fetchall()
+                return {r[1] for r in rows}
+            rows = conn.execute(text("SELECT column_name FROM information_schema.columns WHERE table_name=:t"), {"t": table}).fetchall()
+            return {r[0] for r in rows}
+
+        cols = _cols("keys")
         if "note" not in cols:
             conn.execute(text("ALTER TABLE keys ADD COLUMN note VARCHAR DEFAULT ''"))
+
+        acol = _cols("app_config")
+        add = [
+            ("update_version_code", "INTEGER"),
+            ("update_version_name", "VARCHAR DEFAULT ''"),
+            ("update_apk_url", "VARCHAR DEFAULT ''"),
+            ("update_message", "VARCHAR DEFAULT ''"),
+            ("update_force", "BOOLEAN DEFAULT FALSE"),
+        ]
+        for name, typ in add:
+            if name not in acol:
+                conn.execute(text(f"ALTER TABLE app_config ADD COLUMN {name} {typ}"))
 
 _migrate()
 
@@ -493,27 +511,56 @@ UPDATE_APK_URL = os.getenv(
 )
 UPDATE_MESSAGE = os.getenv("UPDATE_MESSAGE", "Zorvex panel update available.")
 
-def _update_payload():
+def _update_payload(d: Session):
+    c = ensure_config(d)
+    vc = c.update_version_code if c.update_version_code is not None else UPDATE_VERSION_CODE
+    vn = c.update_version_name or UPDATE_VERSION_NAME
+    url = c.update_apk_url or UPDATE_APK_URL
+    msg = c.update_message or UPDATE_MESSAGE
+    force = bool(c.update_force)
     return {
-        "versionCode": UPDATE_VERSION_CODE,
-        "versionName": UPDATE_VERSION_NAME,
-        "url": UPDATE_APK_URL,
-        "message": UPDATE_MESSAGE,
-        "force": False,
+        "versionCode": int(vc),
+        "versionName": vn,
+        "url": url,
+        "message": msg,
+        "force": force,
         "inAppDownload": True,
     }
 
 @app.get("/update.json")
-def update_manifest():
-    return JSONResponse(_update_payload())
+def update_manifest(d: Session = Depends(db)):
+    return JSONResponse(_update_payload(d))
 
 @app.get("/update-api.json")
-def update_api_manifest():
-    return JSONResponse(_update_payload())
+def update_api_manifest(d: Session = Depends(db)):
+    return JSONResponse(_update_payload(d))
 
 @app.get("/downloads/latest.apk")
-def download_latest():
-    return RedirectResponse(UPDATE_APK_URL, status_code=302)
+def download_latest(d: Session = Depends(db)):
+    c = ensure_config(d)
+    return RedirectResponse(c.update_apk_url or UPDATE_APK_URL, status_code=302)
+
+@app.post("/admin/update-config")
+def admin_update_config(
+    request: Request,
+    version_code: int = Form(...),
+    version_name: str = Form(...),
+    apk_url: str = Form(...),
+    message: str = Form(""),
+    force: bool = Form(False),
+    d: Session = Depends(db),
+):
+    redir = admin_required(request)
+    if redir: return redir
+    c = ensure_config(d)
+    c.update_version_code = max(0, int(version_code))
+    c.update_version_name = (version_name or "")[:32]
+    c.update_apk_url = (apk_url or "")[:512]
+    c.update_message = (message or "")[:240]
+    c.update_force = bool(force)
+    d.commit()
+    audit(d, "update_config", request, f"v{version_code} {c.update_apk_url[:80]}")
+    return JSONResponse({"success": True, "versionCode": c.update_version_code, "url": c.update_apk_url})
 
 # -------- KeyAuth-compatible API --------
 @app.get("/api/1.3/")
