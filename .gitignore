@@ -4,3 +4,6 @@ data.db
 .env
 .neon
 .env.local
+*.db
+data_test.db
+releases/
