@@ -3,30 +3,48 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="color-scheme" content="dark">
 <title>Sign in · {{ app_name }}</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Fira+Code:wght@400;500&family=Fira+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
 <style>
   :root{
-    --bg:#101112; --surface:#17181a; --surface-2:#1d1f22; --line:rgba(255,255,255,.08);
-    --text:#f2f2ef; --muted:#a7a7a2; --soft:#7f807c; --accent:#7ee081; --accent-ink:#102311;
+    --bg:#0a1020; --surface:rgba(27,35,54,.74); --surface-2:#141d2f; --line:rgba(148,163,184,.16);
+    --line-strong:rgba(148,163,184,.28); --text:#f1f5fb; --muted:#9aa7bd; --soft:#6b7893;
+    --accent:#22c55e; --accent-ink:#04120a;
+    --font:"Fira Sans",ui-sans-serif,system-ui,-apple-system,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;
   }
   *{box-sizing:border-box}
-  body{margin:0;min-height:100vh;background:var(--bg);color:var(--text);font:15px/1.5 ui-sans-serif,system-ui,-apple-system,Segoe UI,Roboto,Helvetica,Arial,sans-serif;display:grid;place-items:center;padding:24px}
-  .shell{width:100%;max-width:440px}
-  .brand{display:flex;align-items:center;gap:12px;margin-bottom:28px}
-  .mark{width:36px;height:36px;border-radius:10px;background:var(--surface-2);border:1px solid var(--line);display:grid;place-items:center;color:var(--accent);font-weight:600;font-size:16px}
-  .brand-name{font-size:15px;font-weight:500}
+  body{margin:0;min-height:100vh;color:var(--text);font:15px/1.5 var(--font);display:grid;place-items:center;padding:24px;-webkit-text-size-adjust:100%;
+    background:
+      radial-gradient(820px 520px at 12% -10%,rgba(34,197,94,.14),transparent 60%),
+      radial-gradient(760px 520px at 100% 0%,rgba(56,189,248,.10),transparent 55%),
+      var(--bg);
+    background-attachment:fixed;
+  }
+  .shell{width:100%;max-width:430px}
+  .brand{display:flex;align-items:center;gap:12px;margin-bottom:26px}
+  .mark{width:38px;height:38px;border-radius:11px;display:grid;place-items:center;font-weight:700;color:var(--accent-ink);
+    background:linear-gradient(145deg,#4ade80,#22c55e 55%,#15803d);box-shadow:0 8px 22px rgba(34,197,94,.3)}
+  .brand-name{font-size:15px;font-weight:600}
   .brand-sub{display:block;font-size:12px;color:var(--muted);margin-top:1px}
-  .card{background:var(--surface);border:1px solid var(--line);border-radius:20px;padding:28px}
-  @media(max-width:520px){body{padding:16px}.card{padding:20px;border-radius:16px}input{font-size:16px}button{min-height:44px}}
-  h1{margin:0 0 6px;font-size:22px;line-height:1.2;font-weight:500;letter-spacing:-.01em}
-  .sub{margin:0 0 24px;color:var(--muted);font-size:14px}
-  label{display:block;font-size:12px;color:var(--muted);margin:16px 0 7px}
-  input{width:100%;padding:12px 13px;border-radius:10px;border:1px solid var(--line);background:#111214;color:var(--text);font-size:16px;outline:none}
-  input:focus{border-color:rgba(126,224,129,.55);box-shadow:0 0 0 3px rgba(126,224,129,.12)}
-  button{width:100%;min-height:44px;margin-top:22px;padding:12px 14px;border:0;border-radius:10px;background:var(--accent);color:var(--accent-ink);font-size:14px;font-weight:600;cursor:pointer}
-  button:hover{filter:brightness(.96)}
-  .err{margin-top:16px;padding:11px 12px;border-radius:10px;background:rgba(255,93,143,.09);border:1px solid rgba(255,93,143,.25);color:#ff9cbb;font-size:13px}
+  .card{background:linear-gradient(180deg,rgba(27,35,54,.8),rgba(15,23,42,.66));border:1px solid var(--line);
+    border-radius:20px;padding:28px;backdrop-filter:blur(16px);box-shadow:0 30px 70px -40px rgba(0,0,0,.9)}
+  h1{margin:0 0 6px;font-size:23px;line-height:1.18;font-weight:700;letter-spacing:-.02em}
+  .sub{margin:0 0 22px;color:var(--muted);font-size:13.5px}
+  label{display:block;font-size:12px;color:var(--muted);margin:15px 0 7px}
+  input{width:100%;padding:12px 13px;border-radius:10px;border:1px solid var(--line);background:#0d1526;color:var(--text);
+    font-size:16px;outline:none;font-family:inherit;transition:.16s}
+  input::placeholder{color:#5d6a82}
+  input:focus{border-color:rgba(34,197,94,.6);box-shadow:0 0 0 3px rgba(34,197,94,.2)}
+  button{width:100%;min-height:46px;margin-top:22px;padding:12px 14px;border:0;border-radius:11px;
+    background:linear-gradient(180deg,#34d17b,#22c55e);color:var(--accent-ink);font-size:14px;font-weight:600;cursor:pointer;font-family:inherit;transition:.16s}
+  button:hover{filter:brightness(1.05);box-shadow:0 12px 26px -14px rgba(34,197,94,.75)}
+  .err{margin-top:16px;padding:11px 12px;border-radius:10px;background:rgba(248,113,113,.1);border:1px solid rgba(248,113,113,.3);color:#fecaca;font-size:13px}
   .foot{margin-top:18px;text-align:center;color:var(--soft);font-size:12px}
+  @media(max-width:520px){body{padding:16px}.card{padding:22px;border-radius:16px}}
+  @media(prefers-reduced-motion:reduce){*{transition:none!important}}
 </style>
 </head>
 <body>
@@ -50,7 +68,7 @@
       </form>
       {% if error %}<div class="err">{{ error }}</div>{% endif %}
     </div>
-    <div class="foot">{{ app_name }} admin</div>
+    <div class="foot">{{ app_name }} · admin access only</div>
   </div>
 </body>
 </html>

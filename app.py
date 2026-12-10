@@ -77,6 +77,7 @@ class LicenseKey(Base):
     key = Column(String, unique=True, index=True)
     note = Column(String, default="")
     duration_days = Column(Integer, default=30)  # 0 = lifetime
+    duration_minutes = Column(Integer, nullable=True)  # set = exact validity (overrides days)
     created_at = Column(DateTime, default=lambda: datetime.now(timezone.utc))
     activated_at = Column(DateTime, nullable=True)
     expires_at = Column(DateTime, nullable=True)
@@ -125,6 +126,8 @@ def _migrate():
         cols = _cols("keys")
         if "note" not in cols:
             conn.execute(text("ALTER TABLE keys ADD COLUMN note VARCHAR DEFAULT ''"))
+        if "duration_minutes" not in cols:
+            conn.execute(text("ALTER TABLE keys ADD COLUMN duration_minutes INTEGER"))
 
         acol = _cols("app_config")
         add = [
@@ -439,9 +442,11 @@ def ensure_config(d: Session):
 
 KEY_RE = re.compile(r'^[A-Za-z0-9][A-Za-z0-9._-]{3,63}$')
 
+
 def gen_key(prefix="ZRVX", days=30):
     rand = ''.join(secrets.choice(string.ascii_uppercase + string.digits) for _ in range(16))
     return f"{prefix}-{rand[:4]}-{rand[4:8]}-{rand[8:12]}-{rand[12:16]}"
+
 
 def normalize_custom_key(raw: str) -> str:
     key = (raw or "").strip()
@@ -450,6 +455,66 @@ def normalize_custom_key(raw: str) -> str:
     if not KEY_RE.match(key):
         raise ValueError("Custom key must be 4-64 chars: letters, numbers, dash, underscore, dot")
     return key
+
+
+# ---- Pricing plans (admin selects a plan -> key with that exact validity) ----
+PLANS = [
+    {"id": "hour",  "name": "Quick",   "price": 11, "minutes": 60,    "tag": "1 hour",  "badge": "",        "perks": ["1 device bind", "Instant activation"]},
+    {"id": "day",   "name": "Day",     "price": 19, "minutes": 1440,  "tag": "1 day",   "badge": "",        "perks": ["1 device bind", "Full feature access"]},
+    {"id": "trio",  "name": "3-Day",   "price": 29, "minutes": 4320,  "tag": "3 days",  "badge": "",        "perks": ["1 device bind", "HWID reset on request"]},
+    {"id": "week",  "name": "Weekly",  "price": 49, "minutes": 10080, "tag": "7 days",  "badge": "Popular", "perks": ["1 device bind", "Priority support"]},
+    {"id": "month", "name": "Monthly", "price": 99, "minutes": 40320, "tag": "28 days", "badge": "Best value","perks": ["1 device bind", "Priority support"]},
+]
+PLAN_MAP = {p["id"]: p for p in PLANS}
+
+
+def is_lifetime(k) -> bool:
+    if k.duration_minutes is not None:
+        return int(k.duration_minutes) == 0
+    return int(k.duration_days or 0) == 0
+
+
+def duration_minutes_of(k) -> int:
+    if k.duration_minutes is not None:
+        return int(k.duration_minutes)
+    return int(k.duration_days or 0) * 1440
+
+
+def fmt_duration(minutes: int) -> str:
+    minutes = int(minutes or 0)
+    if minutes == 0:
+        return "Lifetime"
+    if minutes % 1440 == 0:
+        d = minutes // 1440
+        return f"{d} day" + ("s" if d != 1 else "")
+    if minutes % 60 == 0:
+        h = minutes // 60
+        return f"{h} hour" + ("s" if h != 1 else "")
+    return f"{minutes} min"
+
+
+def fmt_left(seconds: int) -> str:
+    seconds = max(0, int(seconds or 0))
+    d, rem = divmod(seconds, 86400)
+    h, rem = divmod(rem, 3600)
+    m = rem // 60
+    if d > 0:
+        return f"{d}d {h}h"
+    if h > 0:
+        return f"{h}h {m}m"
+    if m > 0:
+        return f"{m}m"
+    return "expired"
+
+
+def split_duration(minutes: int):
+    minutes = int(minutes or 0)
+    if minutes and minutes % 1440 == 0:
+        return minutes // 1440, "days"
+    if minutes and minutes % 60 == 0:
+        return minutes // 60, "hours"
+    return minutes, "minutes"
+
 
 def key_status(k: LicenseKey):
     if k.banned:
@@ -464,11 +529,11 @@ def key_status(k: LicenseKey):
     return "active" if k.activated_at else "unused"
 
 def timeleft_seconds(k: LicenseKey):
-    if k.duration_days == 0:
+    if is_lifetime(k):
         return 315360000  # 10 years
     exp = k.expires_at
     if not exp:
-        return k.duration_days * 86400
+        return duration_minutes_of(k) * 60
     if exp.tzinfo is None:
         exp = exp.replace(tzinfo=timezone.utc)
     left = int((exp - now()).total_seconds())
@@ -648,7 +713,7 @@ def keyauth_api(request: Request, d: Session = Depends(db)):
 
         if not k.activated_at:
             k.activated_at = now()
-            k.expires_at = None if k.duration_days == 0 else now() + timedelta(days=k.duration_days)
+            k.expires_at = None if is_lifetime(k) else now() + timedelta(minutes=duration_minutes_of(k))
         k.uses = (k.uses or 0) + 1
         srow.hwid = hwid
         srow.key = key
@@ -727,9 +792,26 @@ def admin_dash(request: Request, d: Session = Depends(db)):
     rows = []
     for k in keys:
         exp = _aware_utc(k.expires_at)
-        status = "banned" if k.banned else ("expired" if exp and now()>exp else ("active" if k.activated_at else "unused"))
-        left = timeleft_seconds(k) if status in ("active","unused") else 0
-        rows.append({"id":k.id,"key":k.key,"note":k.note,"days":k.duration_days,"status":status,"hwid":k.hwid or "","uses":k.uses or 0,"created":k.created_at.strftime('%Y-%m-%d %H:%M') if k.created_at else "", "expires": exp.strftime('%Y-%m-%d %H:%M') if exp else ("lifetime" if k.duration_days==0 else "on first use"), "left": left//86400})
+        status = "banned" if k.banned else ("expired" if exp and now() > exp else ("active" if k.activated_at else "unused"))
+        left = timeleft_seconds(k) if status in ("active", "unused") else 0
+        mins = duration_minutes_of(k)
+        dur_num, dur_unit = split_duration(mins)
+        if exp:
+            expires_str = exp.strftime('%d %b %Y · %H:%M')
+        elif is_lifetime(k):
+            expires_str = "never"
+        else:
+            expires_str = "on first use"
+        rows.append({
+            "id": k.id, "key": k.key, "note": k.note or "", "status": status,
+            "hwid": k.hwid or "", "uses": k.uses or 0,
+            "created": k.created_at.strftime('%d %b %Y · %H:%M') if k.created_at else "",
+            "expires": expires_str,
+            "valid": fmt_duration(mins),
+            "left": fmt_left(left) if status in ("active", "unused") else "—",
+            "minutes": mins, "dur_num": dur_num, "dur_unit": dur_unit,
+            "banned": bool(k.banned), "activated": bool(k.activated_at),
+        })
     root = str(request.base_url).rstrip("/")
     if TRUST_PROXY_HEADERS:
         proto = (request.headers.get("x-forwarded-proto") or request.url.scheme or "https").split(",")[0].strip()
@@ -743,6 +825,7 @@ def admin_dash(request: Request, d: Session = Depends(db)):
         "owner_id": c.owner_id,
         "app_version": c.app_version,
         "keys": rows,
+        "plans": PLANS,
         "admin_user": ADMIN_USER,
         "total": len(rows),
         "api_base": root + "/api/1.3/",
@@ -810,6 +893,87 @@ def admin_create(
     created = len(batch)
     audit(d, "key_create_random", request, f"count={created} days={days} prefix={prefix}")
     return RedirectResponse(f"/admin?msg={created}+keys+created", status_code=302)
+
+@app.post("/admin/plan/{plan_id}")
+def admin_plan_create(plan_id: str, request: Request, note: str = Form(""), custom_key: str = Form(""), d: Session = Depends(db)):
+    redir = admin_required(request)
+    if redir: return redir
+    plan = PLAN_MAP.get(plan_id)
+    if not plan:
+        return RedirectResponse("/admin?err=Unknown+plan", status_code=302)
+    minutes = int(plan["minutes"])
+    label = f"Plan: {plan['name']} · ₹{plan['price']}"
+    note = (note or "").strip()[:200]
+    note_full = (label + (" · " + note if note else ""))[:240]
+    try:
+        wanted = normalize_custom_key(custom_key)
+    except ValueError as exc:
+        return RedirectResponse("/admin?err=" + str(exc).replace(" ", "+"), status_code=302)
+    if wanted:
+        if d.query(LicenseKey).filter_by(key=wanted).first():
+            return RedirectResponse("/admin?err=That+custom+key+already+exists", status_code=302)
+        k = LicenseKey(key=wanted, duration_minutes=minutes, duration_days=minutes // 1440, note=note_full)
+        d.add(k)
+        try:
+            d.commit(); d.refresh(k)
+        except IntegrityError:
+            d.rollback()
+            return RedirectResponse("/admin?err=Could+not+create+key", status_code=302)
+        audit(d, "key_plan_create", request, f"plan={plan_id} price={plan['price']} key={wanted[:48]}")
+        return RedirectResponse(f"/admin?msg=Generated+{plan['tag']}+key&highlight={k.id}#keys", status_code=302)
+    for _try in range(12):
+        key = gen_key("LUCIFER", minutes)
+        if d.query(LicenseKey).filter_by(key=key).first():
+            continue
+        k = LicenseKey(key=key, duration_minutes=minutes, duration_days=minutes // 1440, note=note_full)
+        d.add(k)
+        try:
+            d.commit(); d.refresh(k)
+        except IntegrityError:
+            d.rollback(); continue
+        audit(d, "key_plan_create", request, f"plan={plan_id} price={plan['price']} key={key[:48]}")
+        return RedirectResponse(f"/admin?msg=Generated+{plan['tag']}+key&highlight={k.id}#keys", status_code=302)
+    return RedirectResponse("/admin?err=Could+not+create+key", status_code=302)
+
+
+@app.post("/admin/edit/{key_id}")
+def admin_edit(
+    key_id: int,
+    request: Request,
+    note: str = Form(""),
+    dur_num: str = Form("0"),
+    dur_unit: str = Form("days"),
+    hwid: str = Form(""),
+    banned: Optional[str] = Form(None),
+    recalc: Optional[str] = Form(None),
+    d: Session = Depends(db),
+):
+    redir = admin_required(request)
+    if redir: return redir
+    k = d.get(LicenseKey, key_id)
+    if not k:
+        return RedirectResponse("/admin?err=Key+not+found", status_code=302)
+    try:
+        num = int(str(dur_num).strip() or "0")
+    except ValueError:
+        return RedirectResponse("/admin?err=Invalid+validity", status_code=302)
+    num = max(0, min(365000, num))
+    factor = {"minutes": 1, "hours": 60, "days": 1440}.get((dur_unit or "days").lower(), 1440)
+    minutes = num * factor
+    k.note = (note or "").strip()[:240]
+    k.duration_minutes = minutes
+    k.duration_days = minutes // 1440
+    k.hwid = (hwid or "").strip()[:128]
+    k.banned = banned not in (None, "", "0", "false", "False")
+    if recalc:
+        if minutes == 0:
+            k.expires_at = None
+        elif k.activated_at:
+            k.expires_at = now() + timedelta(minutes=minutes)
+    d.commit()
+    audit(d, "key_edit", request, f"id={key_id} minutes={minutes} banned={k.banned}")
+    return RedirectResponse(f"/admin?msg=Key+updated&highlight={key_id}#keys", status_code=302)
+
 
 @app.post("/admin/reset-hwid/{key_id}")
 def admin_reset_hwid(key_id: int, request: Request, d: Session = Depends(db)):

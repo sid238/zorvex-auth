@@ -3,239 +3,527 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Dashboard · {{ app_name }}</title>
+<meta name="color-scheme" content="dark">
+<title>{{ app_name }} · Control Room</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Fira+Code:wght@400;500;600&family=Fira+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
 <style>
   :root{
-    --bg:#101112; --surface:#17181a; --surface-2:#1d1f22; --line:rgba(255,255,255,.08);
-    --text:#f2f2ef; --muted:#a7a7a2; --soft:#7f807c; --accent:#7ee081; --accent-ink:#102311;
-    --warn:#e7c66a; --danger:#ff8da8; --ok:#7ee081;
+    --bg:#0a1020; --bg-2:#0f172a;
+    --surface:rgba(27,35,54,.72); --surface-solid:#141d2f; --surface-2:#1b2336;
+    --line:rgba(148,163,184,.16); --line-strong:rgba(148,163,184,.28);
+    --text:#f1f5fb; --muted:#9aa7bd; --soft:#6b7893;
+    --accent:#22c55e; --accent-2:#16a34a; --accent-ink:#04120a;
+    --warn:#fbbf24; --danger:#f87171; --sky:#38bdf8;
+    --ring:0 0 0 3px rgba(34,197,94,.22);
+    --radius:18px; --radius-sm:12px;
+    --font:"Fira Sans",ui-sans-serif,system-ui,-apple-system,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;
+    --mono:"Fira Code",ui-monospace,SFMono-Regular,Menlo,monospace;
   }
   *{box-sizing:border-box}
-  body{margin:0;background:var(--bg);color:var(--text);font:14px/1.5 ui-sans-serif,system-ui,-apple-system,Segoe UI,Roboto,Helvetica,Arial,sans-serif;-webkit-text-size-adjust:100%}
-  .top{position:sticky;top:0;z-index:10;display:flex;align-items:center;gap:12px;padding:14px 20px;background:rgba(16,17,18,.94);backdrop-filter:blur(10px);border-bottom:1px solid var(--line)}
-  .mark{width:32px;height:32px;border-radius:9px;background:var(--surface-2);border:1px solid var(--line);display:grid;place-items:center;color:var(--accent);font-weight:600;flex:0 0 32px}
-  .title{font-size:14px;font-weight:500;min-width:0}.title span{color:var(--muted);font-weight:400}
+  html{scroll-behavior:smooth}
+  body{margin:0;color:var(--text);font:14px/1.55 var(--font);-webkit-text-size-adjust:100%;
+    background:
+      radial-gradient(900px 520px at 10% -12%,rgba(34,197,94,.12),transparent 60%),
+      radial-gradient(820px 520px at 102% -6%,rgba(56,189,248,.10),transparent 55%),
+      radial-gradient(700px 700px at 50% 120%,rgba(22,163,74,.06),transparent 60%),
+      var(--bg);
+    background-attachment:fixed;
+  }
+  a{color:inherit}
+  .mono{font-family:var(--mono);font-variant-numeric:tabular-nums}
+  /* ---------- Header ---------- */
+  .top{position:sticky;top:0;z-index:40;border-bottom:1px solid var(--line);
+    background:rgba(10,16,32,.72);backdrop-filter:blur(16px) saturate(140%);-webkit-backdrop-filter:blur(16px)}
+  .top-in{max-width:1200px;margin:0 auto;display:flex;align-items:center;gap:14px;padding:12px 20px}
+  .brand{display:flex;align-items:center;gap:10px;min-width:0;text-decoration:none}
+  .mark{width:34px;height:34px;border-radius:10px;flex:0 0 34px;display:grid;place-items:center;font-weight:700;color:var(--accent-ink);
+    background:linear-gradient(145deg,#4ade80,#22c55e 55%,#15803d);box-shadow:0 6px 18px rgba(34,197,94,.28)}
+  .brand-txt{display:flex;flex-direction:column;line-height:1.15;min-width:0}
+  .brand-name{font-size:14px;font-weight:600;letter-spacing:.01em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .brand-sub{font-size:11px;color:var(--muted)}
+  nav.nav{display:flex;gap:4px;margin-left:10px;flex-wrap:wrap}
+  nav.nav a{padding:8px 11px;border-radius:9px;font-size:12.5px;color:var(--muted);text-decoration:none;transition:.16s}
+  nav.nav a:hover{color:var(--text);background:rgba(148,163,184,.1)}
   .spacer{flex:1}
-  .top-actions{display:flex;gap:8px;flex-wrap:wrap;justify-content:flex-end}
-  .ghost{padding:8px 12px;border-radius:9px;border:1px solid var(--line);background:transparent;color:var(--muted);text-decoration:none;font-size:12px;white-space:nowrap}
-  .ghost:hover{color:var(--text);background:var(--surface)}
-  main{max-width:1180px;margin:0 auto;padding:20px}
-  .flash{margin:0 0 16px;padding:12px 14px;border-radius:12px;font-size:13px;border:1px solid var(--line);background:var(--surface)}
-  .flash.ok{border-color:rgba(126,224,129,.25);color:#cdeed0;background:rgba(126,224,129,.06)}
-  .flash.err{border-color:rgba(255,141,168,.25);color:#ffc2d1;background:rgba(255,141,168,.06)}
-  .grid{display:grid;grid-template-columns:1.15fr .85fr;gap:16px}
-  .card{background:var(--surface);border:1px solid var(--line);border-radius:18px;padding:20px;min-width:0}
-  h2{margin:0 0 14px;font-size:12px;font-weight:500;color:var(--muted);letter-spacing:.06em;text-transform:uppercase}
-  .kv{display:flex;align-items:flex-start;gap:10px;padding:10px 0;border-top:1px solid var(--line);font-size:13px}
+  .top-actions{display:flex;align-items:center;gap:8px;flex-wrap:wrap;justify-content:flex-end}
+  .chip{display:inline-flex;align-items:center;gap:6px;font-size:11.5px;color:var(--muted);
+    padding:6px 10px;border-radius:999px;border:1px solid var(--line);background:rgba(27,35,54,.6)}
+  .dot{width:7px;height:7px;border-radius:50%;background:var(--accent);box-shadow:0 0 0 3px rgba(34,197,94,.18)}
+  .ghost{padding:8px 12px;border-radius:9px;border:1px solid var(--line);background:rgba(27,35,54,.5);color:var(--muted);
+    text-decoration:none;font-size:12px;white-space:nowrap;transition:.16s;cursor:pointer}
+  .ghost:hover{color:var(--text);border-color:var(--line-strong);background:rgba(148,163,184,.1)}
+  /* ---------- Layout ---------- */
+  main{max-width:1200px;margin:0 auto;padding:26px 20px 10px}
+  section{scroll-margin-top:76px}
+  .sec-head{display:flex;align-items:flex-end;justify-content:space-between;gap:12px;margin:0 0 14px;flex-wrap:wrap}
+  .eyebrow{font-size:11px;letter-spacing:.14em;text-transform:uppercase;color:var(--accent);font-weight:600}
+  h2{margin:2px 0 0;font-size:19px;font-weight:600;letter-spacing:-.01em}
+  .sub{color:var(--muted);font-size:13px;margin:2px 0 0}
+  /* ---------- Hero ---------- */
+  .hero{position:relative;overflow:hidden;border:1px solid var(--line);border-radius:22px;padding:26px;
+    background:linear-gradient(180deg,rgba(27,35,54,.78),rgba(15,23,42,.66));backdrop-filter:blur(14px);
+    box-shadow:0 24px 60px -30px rgba(0,0,0,.8)}
+  .hero::after{content:"";position:absolute;inset:auto -20% -60% auto;width:420px;height:420px;
+    background:radial-gradient(circle,rgba(34,197,94,.16),transparent 65%);pointer-events:none}
+  .hero h1{margin:8px 0 6px;font-size:clamp(22px,3.4vw,30px);line-height:1.12;letter-spacing:-.02em;font-weight:700}
+  .hero p{margin:0;color:var(--muted);max-width:60ch;font-size:13.5px}
+  .hero-cta{display:flex;gap:10px;margin-top:18px;flex-wrap:wrap}
+  .stats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;margin-top:20px;position:relative;z-index:1}
+  .stat{border:1px solid var(--line);border-radius:14px;padding:14px 15px;background:rgba(15,23,42,.55)}
+  .stat b{display:block;font-size:26px;font-weight:700;line-height:1.05;letter-spacing:-.02em;font-variant-numeric:tabular-nums}
+  .stat span{display:block;margin-top:7px;font-size:11px;color:var(--muted);letter-spacing:.02em}
+  .stat.a b{color:var(--accent)} .stat.u b{color:var(--sky)} .stat.b b{color:var(--warn)}
+  /* ---------- Plans ---------- */
+  .plans{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:12px;margin-top:8px}
+  .plan{position:relative;display:flex;flex-direction:column;border:1px solid var(--line);border-radius:16px;
+    padding:16px;background:linear-gradient(180deg,rgba(27,35,54,.72),rgba(15,23,42,.6));backdrop-filter:blur(10px);
+    transition:transform .18s ease,border-color .18s ease,box-shadow .18s ease}
+  .plan:hover{transform:translateY(-3px);border-color:var(--line-strong);box-shadow:0 22px 40px -28px rgba(0,0,0,.9)}
+  .plan.featured{border-color:rgba(34,197,94,.5);box-shadow:0 0 0 1px rgba(34,197,94,.22),0 22px 46px -30px rgba(34,197,94,.5)}
+  .plan.featured::before{content:"";position:absolute;inset:0;border-radius:16px;pointer-events:none;
+    background:linear-gradient(180deg,rgba(34,197,94,.08),transparent 40%)}
+  .plan-head{display:flex;align-items:center;justify-content:space-between;gap:8px}
+  .plan-name{font-size:13px;font-weight:600;letter-spacing:.02em}
+  .plan-badge{font-size:9.5px;font-weight:600;letter-spacing:.08em;text-transform:uppercase;color:var(--accent-ink);
+    background:linear-gradient(145deg,#4ade80,#22c55e);padding:3px 8px;border-radius:999px;white-space:nowrap}
+  .plan-price{font-size:30px;font-weight:700;letter-spacing:-.03em;margin:8px 0 0;line-height:1}
+  .plan-price small{font-size:12px;font-weight:500;color:var(--muted);letter-spacing:0;margin-left:4px}
+  .plan-tag{color:var(--muted);font-size:12px;margin-top:3px}
+  .plan-perks{list-style:none;padding:0;margin:12px 0 14px;display:grid;gap:6px}
+  .plan-perks li{position:relative;padding-left:18px;font-size:12px;color:#c7d0df}
+  .plan-perks li::before{content:"";position:absolute;left:2px;top:7px;width:7px;height:7px;border-radius:2px;
+    background:var(--accent);box-shadow:0 0 0 3px rgba(34,197,94,.14)}
+  .plan input{margin-top:auto}
+  .plan-btn{margin-top:10px;width:100%}
+  /* ---------- Cards / forms ---------- */
+  .card{border:1px solid var(--line);border-radius:var(--radius);background:var(--surface);backdrop-filter:blur(14px);
+    padding:18px;min-width:0}
+  .grid2{display:grid;grid-template-columns:1.1fr .9fr;gap:14px}
+  .kv{display:flex;align-items:flex-start;gap:10px;padding:11px 0;border-top:1px solid var(--line);font-size:13px}
   .kv:first-of-type{border-top:0;padding-top:0}
-  .kv b{width:96px;flex:0 0 96px;color:var(--muted);font-weight:500}
-  .kv code{font:12px/1.45 ui-monospace,SFMono-Regular,Menlo,monospace;color:#d9d9d5;overflow-wrap:anywhere;word-break:break-word;min-width:0}
-  .copy{margin-left:auto;padding:6px 10px;border-radius:8px;border:1px solid var(--line);background:var(--surface-2);color:var(--muted);font-size:11px;cursor:pointer;flex:0 0 auto}
-  .copy:hover{color:var(--text)}
+  .kv b{width:92px;flex:0 0 92px;color:var(--muted);font-weight:500}
+  .kv code{font:12px/1.5 var(--mono);color:#dbe4f0;overflow-wrap:anywhere;word-break:break-word;min-width:0}
+  .copy{margin-left:auto;padding:6px 10px;border-radius:8px;border:1px solid var(--line);background:var(--surface-2);
+    color:var(--muted);font-size:11px;cursor:pointer;flex:0 0 auto;transition:.16s}
+  .copy:hover{color:var(--text);border-color:var(--line-strong)}
   label{display:block;font-size:12px;color:var(--muted);margin:12px 0 6px}
-  input,select{width:100%;padding:11px 12px;border-radius:10px;border:1px solid var(--line);background:#111214;color:var(--text);font-size:14px;outline:none;min-width:0}
-  input:focus,select:focus{border-color:rgba(126,224,129,.45);box-shadow:0 0 0 3px rgba(126,224,129,.1)}
+  input,select{width:100%;padding:11px 12px;border-radius:10px;border:1px solid var(--line);background:#0d1526;
+    color:var(--text);font-size:14px;outline:none;min-width:0;font-family:inherit;transition:.16s}
+  input::placeholder{color:#5d6a82}
+  input:focus,select:focus{border-color:rgba(34,197,94,.55);box-shadow:var(--ring)}
   .row{display:grid;grid-template-columns:1fr 1fr;gap:12px}
   .row3{display:grid;grid-template-columns:1fr 1fr 1fr;gap:12px}
-  .btn{display:inline-flex;align-items:center;justify-content:center;min-height:40px;padding:10px 14px;border-radius:10px;border:1px solid transparent;background:var(--accent);color:var(--accent-ink);font-size:12px;font-weight:600;cursor:pointer;white-space:nowrap}
-  .btn:hover{filter:brightness(.96)}
-  .btn.alt{background:var(--surface-2);color:var(--text);border-color:var(--line)}
-  .btn.warn{background:transparent;color:var(--warn);border-color:rgba(231,198,106,.3)}
-  .btn.danger{background:transparent;color:var(--danger);border-color:rgba(255,141,168,.28)}
-  .btn.xs{padding:7px 9px;font-size:11px;border-radius:8px}
-  .stats{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin:16px 0}
-  .stat{background:var(--surface);border:1px solid var(--line);border-radius:16px;padding:16px;min-width:0}
-  .stat b{display:block;font-size:28px;line-height:1;font-weight:500;font-variant-numeric:tabular-nums}
-  .stat span{display:block;margin-top:8px;font-size:11px;color:var(--muted)}
-  .table-wrap{overflow:auto;border:1px solid var(--line);border-radius:16px;-webkit-overflow-scrolling:touch}
-  table{width:100%;border-collapse:collapse;min-width:980px}
-  th,td{padding:12px 10px;text-align:left;border-bottom:1px solid var(--line);font-size:12px;vertical-align:middle}
-  th{color:var(--muted);font-weight:500;font-size:11px;white-space:nowrap}
-  td.mono,.mono{font:11px/1.45 ui-monospace,SFMono-Regular,Menlo,monospace;color:#d7d7d3}
-  .muted{color:var(--muted)}
-  .pill{display:inline-block;padding:4px 8px;border-radius:999px;font-size:10px;border:1px solid var(--line);color:var(--muted);background:var(--surface-2);white-space:nowrap}
-  .pill.active{color:#aee7b1;border-color:rgba(126,224,129,.25);background:rgba(126,224,129,.08)}
-  .pill.unused{color:#cfd2d6}
-  .pill.expired{color:var(--warn);border-color:rgba(231,198,106,.25);background:rgba(231,198,106,.06)}
-  .pill.banned{color:var(--danger);border-color:rgba(255,141,168,.25);background:rgba(255,141,168,.06)}
-  .actions{display:flex;gap:6px;flex-wrap:wrap}.actions form{display:inline}
-  .foot{padding:24px 8px 8px;text-align:center;color:var(--soft);font-size:12px}
-  .toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%) translateY(16px);background:#1f2a22;border:1px solid rgba(126,224,129,.25);color:#cdeed0;padding:10px 14px;border-radius:10px;font-size:12px;opacity:0;transition:.18s;pointer-events:none;max-width:calc(100vw - 32px)}
+  .btn{display:inline-flex;align-items:center;justify-content:center;gap:7px;min-height:40px;padding:10px 14px;border-radius:10px;
+    border:1px solid transparent;background:linear-gradient(180deg,#34d17b,#22c55e);color:var(--accent-ink);
+    font-size:12.5px;font-weight:600;cursor:pointer;white-space:nowrap;text-decoration:none;transition:.16s}
+  .btn:hover{filter:brightness(1.05);box-shadow:0 10px 22px -12px rgba(34,197,94,.7)}
+  .btn.alt{background:rgba(148,163,184,.1);color:var(--text);border-color:var(--line)}
+  .btn.alt:hover{border-color:var(--line-strong);box-shadow:none}
+  .btn.warn{background:transparent;color:var(--warn);border-color:rgba(251,191,36,.32)}
+  .btn.danger{background:transparent;color:var(--danger);border-color:rgba(248,113,113,.3)}
+  .btn.xs{min-height:30px;padding:6px 9px;font-size:11px;border-radius:8px}
+  .btn.block{width:100%}
+  /* ---------- Keys toolbar/table ---------- */
+  .toolbar{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:12px}
+  .search{position:relative;flex:1;min-width:180px}
+  .search input{padding-left:34px}
+  .search svg{position:absolute;left:11px;top:50%;transform:translateY(-50%);opacity:.55}
+  .table-wrap{overflow:auto;border:1px solid var(--line);border-radius:14px;-webkit-overflow-scrolling:touch}
+  table{width:100%;border-collapse:collapse;min-width:1040px}
+  th,td{padding:11px 10px;text-align:left;border-bottom:1px solid var(--line);font-size:12px;vertical-align:middle}
+  th{color:var(--muted);font-weight:500;font-size:10.5px;letter-spacing:.05em;text-transform:uppercase;white-space:nowrap;background:rgba(15,23,42,.5)}
+  tbody tr:hover td{background:rgba(148,163,184,.04)}
+  td.keycell{max-width:250px}
+  .keyval{display:flex;align-items:center;gap:8px;min-width:0}
+  .keyval .mono{overflow-wrap:anywhere;word-break:break-word;font-size:11.5px;color:#e2e8f4}
+  .metaline{color:var(--soft);font-size:10.5px;margin-top:3px}
+  .pill{display:inline-block;padding:3px 9px;border-radius:999px;font-size:10px;font-weight:500;border:1px solid var(--line);
+    color:var(--muted);background:rgba(148,163,184,.08);white-space:nowrap;text-transform:capitalize}
+  .pill.active{color:#86efac;border-color:rgba(34,197,94,.35);background:rgba(34,197,94,.12)}
+  .pill.unused{color:#bae6fd;border-color:rgba(56,189,248,.28);background:rgba(56,189,248,.08)}
+  .pill.expired{color:#fcd34d;border-color:rgba(251,191,36,.28);background:rgba(251,191,36,.08)}
+  .pill.banned{color:#fca5a5;border-color:rgba(248,113,113,.3);background:rgba(248,113,113,.1)}
+  .muted{color:var(--muted)} .soft{color:var(--soft)}
+  .actions{display:flex;gap:6px;flex-wrap:wrap}
+  .actions form{display:inline}
+  details.adv{margin-top:14px;border:1px solid var(--line);border-radius:12px;background:rgba(15,23,42,.4)}
+  details.adv>summary{cursor:pointer;padding:12px 14px;font-size:12.5px;color:var(--muted);list-style:none;user-select:none}
+  details.adv>summary::-webkit-details-marker{display:none}
+  details.adv[open]>summary{border-bottom:1px solid var(--line);color:var(--text)}
+  details.adv .body{padding:4px 14px 16px}
+  .hint{margin:8px 0 0;color:var(--soft);font-size:11.5px;line-height:1.55}
+  /* ---------- Flash / footer ---------- */
+  .flash{margin:0 0 14px;padding:11px 14px;border-radius:12px;font-size:12.5px;border:1px solid var(--line);background:var(--surface)}
+  .flash.ok{border-color:rgba(34,197,94,.3);color:#bbf7d0;background:rgba(34,197,94,.08)}
+  .flash.err{border-color:rgba(248,113,113,.3);color:#fecaca;background:rgba(248,113,113,.08)}
+  footer.foot{max-width:1200px;margin:26px auto 0;padding:20px;border-top:1px solid var(--line);
+    display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;color:var(--soft);font-size:12px}
+  .foot .brand-mini{display:flex;align-items:center;gap:8px}
+  .foot .mark{width:24px;height:24px;flex-basis:24px;border-radius:7px;font-size:12px}
+  /* ---------- Dialog ---------- */
+  dialog.dlg{border:1px solid var(--line-strong);border-radius:18px;padding:0;background:var(--surface-solid);color:var(--text);
+    width:min(520px,calc(100vw - 28px));box-shadow:0 40px 90px -30px rgba(0,0,0,.9)}
+  dialog.dlg::backdrop{background:rgba(4,8,16,.66);backdrop-filter:blur(4px)}
+  .dlg-head{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:16px 18px;border-bottom:1px solid var(--line)}
+  .dlg-head h3{margin:0;font-size:15px;font-weight:600}
+  .dlg-body{padding:16px 18px}
+  .dlg-key{font-family:var(--mono);font-size:11.5px;color:#cfe0ff;background:rgba(15,23,42,.7);border:1px solid var(--line);
+    border-radius:9px;padding:9px 11px;overflow-wrap:anywhere;margin-bottom:6px}
+  .dlg-foot{display:flex;justify-content:flex-end;gap:10px;padding:14px 18px;border-top:1px solid var(--line)}
+  .check{display:flex;align-items:center;gap:9px;margin:12px 0;font-size:12.5px;color:var(--muted)}
+  .check input{width:18px;height:18px;accent-color:var(--accent);padding:0;flex:0 0 auto}
+  .x-btn{border:1px solid var(--line);background:transparent;color:var(--muted);width:32px;height:32px;border-radius:9px;cursor:pointer}
+  .toast{position:fixed;left:50%;bottom:22px;transform:translateX(-50%) translateY(14px);background:#132016;
+    border:1px solid rgba(34,197,94,.3);color:#bbf7d0;padding:10px 15px;border-radius:10px;font-size:12.5px;
+    opacity:0;transition:.18s;pointer-events:none;z-index:80;max-width:calc(100vw - 32px)}
   .toast.show{opacity:1;transform:translateX(-50%) translateY(0)}
-  .hint{margin:10px 0 0;color:var(--soft);font-size:12px;line-height:1.6}
-  .split{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:14px;flex-wrap:wrap}
-  .dbpill{font-size:11px;color:var(--muted);padding:6px 10px;border-radius:999px;border:1px solid var(--line);background:var(--surface-2)}
-  tr.hl td{background:rgba(126,224,129,.05)}
-  @media(max-width:920px){.grid{grid-template-columns:1fr}}
+  tr.hl td{background:rgba(34,197,94,.07)}
+  @media(max-width:1080px){.plans{grid-template-columns:repeat(3,minmax(0,1fr))}}
+  @media(max-width:920px){.grid2{grid-template-columns:1fr}}
   @media(max-width:760px){
+    nav.nav{display:none}
+    .stats{grid-template-columns:repeat(2,minmax(0,1fr))}
+    .plans{grid-template-columns:repeat(2,minmax(0,1fr))}
     .table-wrap{overflow:visible;border:0;border-radius:0}
     table{min-width:0;display:block}
     thead{display:none}
     tbody{display:grid;gap:10px}
-    tr{display:block;background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:6px 12px}
-    td{display:flex;justify-content:space-between;align-items:flex-start;gap:12px;border-bottom:1px solid var(--line);padding:9px 0;text-align:right;max-width:none!important}
-    tr td:last-child{border-bottom:0}
-    td::before{content:attr(data-label);color:var(--muted);font-size:11px;flex:0 0 88px;text-align:left}
+    tr{display:block;background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:4px 12px}
+    td{display:flex;justify-content:space-between;align-items:flex-start;gap:12px;border-bottom:1px solid var(--line);
+      padding:9px 0;text-align:right;max-width:none!important}
+    td::before{content:attr(data-label);color:var(--muted);font-size:11px;flex:0 0 92px;text-align:left}
     td:first-child{display:block;text-align:left;padding-top:10px}
     td:first-child::before{display:none}
-    td:nth-child(2)::before,td:nth-child(3)::before,td:nth-child(4)::before,td:nth-child(5)::before,td:nth-child(6)::before,td:nth-child(7)::before{content:attr(data-label)}
+    td:last-child{border-bottom:0}
     .actions{justify-content:flex-end;width:100%}
-    tr.hl{border-color:rgba(126,224,129,.35)}
+    tr.hl{border-color:rgba(34,197,94,.4)}
   }
-  @media(max-width:700px){
-    main{padding:14px}
+  @media(max-width:560px){
+    main{padding:16px 14px}
+    .top-in{padding:10px 14px}
+    .plans{grid-template-columns:1fr}
+    .hero{padding:18px;border-radius:18px}
     input,select{font-size:16px}
     .btn{min-height:44px}
-    .top{padding:12px 14px;flex-wrap:wrap}
-    .spacer{display:none}
-    .top-actions{width:100%;justify-content:flex-start}
-    .stats{grid-template-columns:repeat(2,1fr)}
-    .row3,.row{grid-template-columns:1fr}
-    .card{padding:16px;border-radius:16px}
-    .kv{flex-wrap:wrap}
-    .kv b{width:100%;flex-basis:100%}
-    .copy{margin-left:0}
+    .row,.row3{grid-template-columns:1fr}
+    .kv{flex-wrap:wrap}.kv b{width:100%;flex-basis:100%}.copy{margin-left:0}
+  }
+  @media(prefers-reduced-motion:reduce){
+    html{scroll-behavior:auto}
+    *{transition:none!important;animation:none!important}
   }
 </style>
 </head>
-<body>
-  <div class="top">
-    <div class="mark">L</div>
-    <div class="title">Lucifer <span>dashboard</span></div>
-    <div class="spacer"></div>
-    <div class="top-actions">
-      <span class="dbpill">DB: {{ db_kind }}</span>
-      <a class="ghost" href="/admin/export">Export JSON</a>
-      <a class="ghost" href="/admin/logout">Sign out</a>
+<body data-highlight="{{ highlight }}">
+  <header class="top">
+    <div class="top-in">
+      <a class="brand" href="#overview">
+        <span class="mark">L</span>
+        <span class="brand-txt">
+          <span class="brand-name">{{ app_name }}</span>
+          <span class="brand-sub">Control room</span>
+        </span>
+      </a>
+      <nav class="nav" aria-label="Primary">
+        <a href="#overview">Overview</a>
+        <a href="#plans">Plans</a>
+        <a href="#keys">Keys</a>
+        <a href="#config">Config</a>
+      </nav>
+      <span class="spacer"></span>
+      <div class="top-actions">
+        <span class="chip"><span class="dot"></span>{{ db_kind }}</span>
+        <a class="ghost" href="/admin/export">Export</a>
+        <a class="ghost" href="/admin/logout">Sign out</a>
+      </div>
     </div>
-  </div>
+  </header>
+
   <main>
     {% if msg %}<div class="flash ok">{{ msg }}</div>{% endif %}
     {% if err %}<div class="flash err">{{ err }}</div>{% endif %}
 
-    <div class="grid">
-      <div class="card">
-        <div class="split">
-          <h2 style="margin:0">App configuration</h2>
+    <!-- HERO -->
+    <section id="overview">
+      <div class="hero">
+        <span class="eyebrow">Live overview</span>
+        <h1>Welcome back, {{ admin_user }}.</h1>
+        <p>Generate licenses from a plan, manage every key, and keep your branding + API in sync — all from one control room.</p>
+        <div class="hero-cta">
+          <a class="btn" href="#plans">Generate from plan</a>
+          <a class="btn alt" href="#keys">Manage keys</a>
         </div>
-        <div class="kv"><b>API base</b><code>{{ api_base }}</code><button class="copy" data-copy="{{ api_base }}">Copy</button></div>
-        <div class="kv"><b>Owner ID</b><code>{{ owner_id }}</code><button class="copy" data-copy="{{ owner_id }}">Copy</button></div>
-        <div class="kv"><b>App name</b><code>{{ app_name }}</code><button class="copy" data-copy="{{ app_name }}">Copy</button></div>
-        <div class="kv"><b>Version</b><code>{{ app_version }}</code><button class="copy" data-copy="{{ app_version }}">Copy</button></div>
-        <p class="hint">Ye values APK build ke saath exact match honi chahiye. Data ab configured database me save hota hai, isliye server restart se keys nahi jayengi.</p>
+        <div class="stats">
+          <div class="stat"><b>{{ total }}</b><span>Total keys (latest 300)</span></div>
+          <div class="stat a"><b>{{ keys|selectattr('status','equalto','active')|list|length }}</b><span>Active</span></div>
+          <div class="stat u"><b>{{ keys|selectattr('status','equalto','unused')|list|length }}</b><span>Unused</span></div>
+          <div class="stat b"><b>{{ keys|selectattr('hwid','ne','')|list|length }}</b><span>Bound to device</span></div>
+        </div>
       </div>
-      <div class="card">
-        <h2>Update identity</h2>
-        <form method="post" action="/admin/set-config">
-          <label>App name</label><input name="app_name" value="{{ app_name }}" required>
-          <label>Owner ID</label><input name="owner_id" value="{{ owner_id }}" required>
-          <label>App version</label><input name="app_version" value="{{ app_version }}" required>
-          <div style="margin-top:14px"><button class="btn" type="submit">Save changes</button></div>
+    </section>
+
+    <!-- PLANS -->
+    <section id="plans" style="margin-top:26px">
+      <div class="sec-head">
+        <div>
+          <span class="eyebrow">Pricing</span>
+          <h2>Choose a plan, get a key</h2>
+          <p class="sub">Ek click me plan ke validity ka key generate hoga. Custom key optional hai.</p>
+        </div>
+      </div>
+      <div class="plans">
+        {% for p in plans %}
+        <form method="post" action="/admin/plan/{{ p.id }}" class="plan {% if p.badge %}featured{% endif %}">
+          <div class="plan-head">
+            <span class="plan-name">{{ p.name }}</span>
+            {% if p.badge %}<span class="plan-badge">{{ p.badge }}</span>{% endif %}
+          </div>
+          <div class="plan-price">₹{{ p.price }}<small>{{ p.tag }}</small></div>
+          <ul class="plan-perks">
+            {% for perk in p.perks %}<li>{{ perk }}</li>{% endfor %}
+          </ul>
+          <input name="custom_key" placeholder="Custom key (optional)" maxlength="64" autocomplete="off" aria-label="Custom key for {{ p.name }}">
+          <button class="btn plan-btn" type="submit">Generate {{ p.tag }} key</button>
         </form>
+        {% endfor %}
       </div>
-    </div>
+    </section>
 
-    <div class="stats">
-      <div class="stat"><b>{{ total }}</b><span>Total keys</span></div>
-      <div class="stat"><b>{{ keys|selectattr('status','equalto','active')|list|length }}</b><span>Active</span></div>
-      <div class="stat"><b>{{ keys|selectattr('status','equalto','unused')|list|length }}</b><span>Unused</span></div>
-      <div class="stat"><b>{{ keys|selectattr('hwid','ne','')|list|length }}</b><span>Bound to device</span></div>
-    </div>
-
-    <div class="card" style="margin-bottom:16px">
-      <h2>Create keys</h2>
-      <form method="post" action="/admin/create" id="createForm">
-        <label>Custom key (optional)</label>
-        <input name="custom_key" id="customKey" placeholder="MY-CUSTOM-KEY-001" maxlength="64" autocomplete="off">
-        <p class="hint" style="margin-top:6px">Agar custom key bharoge to wahi key banegi (quantity/prefix ignore). Khali chhodo to random keys generate hongi. Allowed: letters, numbers, dash, underscore, dot.</p>
-        <div class="row3" id="randomFields">
-          <div><label>Quantity</label><input name="amount" type="number" min="1" max="100" value="1"></div>
-          <div><label>Days valid (0 = lifetime)</label><input name="days" type="number" min="0" max="36500" value="30"></div>
-          <div><label>Prefix</label><input name="prefix" value="ZRVX" maxlength="8"></div>
+    <!-- KEYS -->
+    <section id="keys" style="margin-top:26px">
+      <div class="sec-head">
+        <div>
+          <span class="eyebrow">Keys</span>
+          <h2>License keys</h2>
+          <p class="sub">Edit validity, HWID, note ya ban/unban — sab yahin.</p>
         </div>
-        <div id="customDaysWrap" style="display:none">
-          <div class="row">
-            <div><label>Days valid (0 = lifetime)</label><input name="days_custom_view" id="daysCustomView" type="number" min="0" max="36500" value="30"></div>
-            <div><label>Mode</label><input value="Custom key" disabled></div>
+        <span class="muted" style="font-size:12px">{{ total }} shown · latest 300</span>
+      </div>
+
+      <div class="card">
+        <div class="toolbar">
+          <div class="search">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m21 21-4.3-4.3"/></svg>
+            <input id="search" type="search" placeholder="Search key, note, HWID…" aria-label="Search keys">
+          </div>
+          <a class="btn alt" href="/admin/export">Export JSON</a>
+        </div>
+
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr><th>Key</th><th>Status</th><th>Validity</th><th>Time left</th><th>Expires</th><th>HWID</th><th>Uses</th><th>Note</th><th>Actions</th></tr>
+            </thead>
+            <tbody id="keyRows">
+            {% for k in keys %}
+              <tr data-row class="{% if highlight and highlight == (k.id|string) %}hl{% endif %}">
+                <td class="keycell">
+                  <div class="keyval">
+                    <span class="mono">{{ k.key }}</span>
+                    <button class="copy" type="button" data-copy="{{ k.key }}" aria-label="Copy key">Copy</button>
+                  </div>
+                  <div class="metaline">#{{ k.id }} · {{ k.created }}{% if k.activated %} · activated{% endif %}</div>
+                </td>
+                <td data-label="Status"><span class="pill {{ k.status }}">{{ k.status }}</span></td>
+                <td class="mono" data-label="Validity">{{ k.valid }}</td>
+                <td class="mono" data-label="Time left">{{ k.left }}</td>
+                <td class="mono" data-label="Expires">{{ k.expires }}</td>
+                <td class="mono" data-label="HWID" style="max-width:170px;overflow-wrap:anywhere">{{ k.hwid or '—' }}</td>
+                <td class="mono" data-label="Uses">{{ k.uses }}</td>
+                <td class="muted" data-label="Note" style="max-width:180px;overflow-wrap:anywhere">{{ k.note or '—' }}</td>
+                <td data-label="Actions">
+                  <div class="actions">
+                    <button class="btn xs alt" type="button" data-edit
+                      data-id="{{ k.id }}" data-key="{{ k.key }}" data-note="{{ k.note }}"
+                      data-num="{{ k.dur_num }}" data-unit="{{ k.dur_unit }}"
+                      data-hwid="{{ k.hwid }}" data-banned="{{ '1' if k.banned else '0' }}">Edit</button>
+                    {% if k.hwid %}
+                    <form method="post" action="/admin/reset-hwid/{{ k.id }}"><button class="btn xs alt" type="submit">Reset HWID</button></form>
+                    {% endif %}
+                    <form method="post" action="/admin/ban/{{ k.id }}"><button class="btn xs warn" type="submit">{{ 'Unban' if k.status=='banned' else 'Ban' }}</button></form>
+                    <form method="post" action="/admin/delete/{{ k.id }}" onsubmit="return confirm('Delete this key?')"><button class="btn xs danger" type="submit">Delete</button></form>
+                  </div>
+                </td>
+              </tr>
+            {% else %}
+              <tr><td colspan="9" class="muted" style="text-align:center;padding:30px">No keys yet — koi plan choose karke generate karo.</td></tr>
+            {% endfor %}
+            </tbody>
+          </table>
+        </div>
+
+        <details class="adv">
+          <summary>Advanced · random batch / custom key</summary>
+          <div class="body">
+            <form method="post" action="/admin/create" id="createForm">
+              <label>Custom key (optional)</label>
+              <input name="custom_key" id="customKey" placeholder="MY-CUSTOM-KEY-001" maxlength="64" autocomplete="off">
+              <p class="hint">Custom key bharoge to wahi banegi (quantity/prefix ignore). Khali chhodo to random batch. Allowed: letters, numbers, dash, underscore, dot.</p>
+              <div class="row3" id="randomFields">
+                <div><label>Quantity</label><input name="amount" type="number" min="1" max="100" value="1"></div>
+                <div><label>Days valid (0 = lifetime)</label><input name="days" type="number" min="0" max="36500" value="30"></div>
+                <div><label>Prefix</label><input name="prefix" value="LUCIFER" maxlength="8"></div>
+              </div>
+              <div id="customDaysWrap" style="display:none">
+                <div class="row">
+                  <div><label>Days valid (0 = lifetime)</label><input name="days_custom_view" id="daysCustomView" type="number" min="0" max="36500" value="30"></div>
+                  <div><label>Mode</label><input value="Custom key" disabled></div>
+                </div>
+              </div>
+              <label>Note</label><input name="note" placeholder="Optional note" maxlength="240">
+              <div style="margin-top:14px;display:flex;gap:10px;flex-wrap:wrap;align-items:center">
+                <button class="btn" type="submit" id="createBtn">Generate keys</button>
+                <span class="muted" id="createModeText" style="font-size:12px">Random mode</span>
+              </div>
+            </form>
+          </div>
+        </details>
+      </div>
+    </section>
+
+    <!-- CONFIG -->
+    <section id="config" style="margin-top:26px">
+      <div class="sec-head">
+        <div>
+          <span class="eyebrow">Identity</span>
+          <h2>App configuration</h2>
+          <p class="sub">Ye values APK build ke saath exact match honi chahiye.</p>
+        </div>
+      </div>
+      <div class="grid2">
+        <div class="card">
+          <div class="kv"><b>API base</b><code>{{ api_base }}</code><button class="copy" type="button" data-copy="{{ api_base }}">Copy</button></div>
+          <div class="kv"><b>Owner ID</b><code>{{ owner_id }}</code><button class="copy" type="button" data-copy="{{ owner_id }}">Copy</button></div>
+          <div class="kv"><b>App name</b><code>{{ app_name }}</code><button class="copy" type="button" data-copy="{{ app_name }}">Copy</button></div>
+          <div class="kv"><b>Version</b><code>{{ app_version }}</code><button class="copy" type="button" data-copy="{{ app_version }}">Copy</button></div>
+          <p class="hint">Data configured database me save hota hai, isliye server restart se keys nahi jayengi.</p>
+        </div>
+        <div class="card">
+          <h2 style="font-size:14px;margin:0 0 4px">Update identity</h2>
+          <form method="post" action="/admin/set-config">
+            <label>App name</label><input name="app_name" value="{{ app_name }}" required>
+            <label>Owner ID</label><input name="owner_id" value="{{ owner_id }}" required>
+            <label>App version</label><input name="app_version" value="{{ app_version }}" required>
+            <div style="margin-top:14px"><button class="btn block" type="submit">Save changes</button></div>
+          </form>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="foot">
+    <span class="brand-mini"><span class="mark">L</span>{{ app_name }} · admin access only</span>
+    <span>Keys are stored in {{ db_kind }} · API v1.3</span>
+  </footer>
+
+  <!-- EDIT DIALOG -->
+  <dialog id="editDlg" class="dlg" aria-labelledby="editTitle">
+    <form method="post" id="editForm" action="#">
+      <div class="dlg-head">
+        <h3 id="editTitle">Edit key</h3>
+        <button class="x-btn" type="button" id="editClose" aria-label="Close">×</button>
+      </div>
+      <div class="dlg-body">
+        <div class="dlg-key" id="edKey"></div>
+        <label for="edNote">Note</label>
+        <input name="note" id="edNote" maxlength="240" placeholder="Optional note">
+        <div class="row">
+          <div>
+            <label for="edNum">Validity</label>
+            <input name="dur_num" id="edNum" type="number" min="0" max="365000" inputmode="numeric">
+          </div>
+          <div>
+            <label for="edUnit">Unit</label>
+            <select name="dur_unit" id="edUnit">
+              <option value="minutes">minutes</option>
+              <option value="hours">hours</option>
+              <option value="days">days</option>
+            </select>
           </div>
         </div>
-        <label>Note</label><input name="note" placeholder="Optional note" maxlength="240">
-        <div style="margin-top:14px;display:flex;gap:10px;flex-wrap:wrap;align-items:center">
-          <button class="btn" type="submit" id="createBtn">Generate keys</button>
-          <span class="muted" id="createModeText" style="font-size:12px">Random mode</span>
-        </div>
-      </form>
-    </div>
+        <p class="hint">0 = lifetime. Naye key pe validity first use par lagti hai. Active key ka time badalna ho to "recalculate" tick karo.</p>
+        <label for="edHwid">HWID</label>
+        <input name="hwid" id="edHwid" maxlength="128" placeholder="Empty = unbound">
+        <label class="check"><input type="checkbox" name="banned" id="edBanned" value="on"> Ban this key</label>
+        <label class="check"><input type="checkbox" name="recalc" id="edRecalc" value="on"> Recalculate expiry from now (active keys)</label>
+      </div>
+      <div class="dlg-foot">
+        <button class="btn alt" type="button" id="editCancel">Cancel</button>
+        <button class="btn" type="submit">Save changes</button>
+      </div>
+    </form>
+  </dialog>
 
-    <div class="card">
-      <div class="split">
-        <h2 style="margin:0">Keys</h2>
-        <span class="muted" style="font-size:12px">{{ total }} shown (latest 300)</span>
-      </div>
-      <div class="table-wrap">
-        <table>
-          <thead><tr><th>Key</th><th>Status</th><th>Days left</th><th>Expires</th><th>HWID</th><th>Uses</th><th>Note</th><th>Actions</th></tr></thead>
-          <tbody>
-          {% for k in keys %}
-            <tr class="{% if highlight and highlight == (k.id|string) %}hl{% endif %}">
-              <td class="mono">
-                <div style="overflow-wrap:anywhere;word-break:break-word">{{ k.key }}</div>
-                <div class="muted" style="margin-top:4px">#{{ k.id }} · {{ k.created }}</div>
-              </td>
-              <td data-label="Status"><span class="pill {{ k.status }}">{{ k.status }}</span></td>
-              <td class="mono" data-label="Days left">{{ k.left }}</td>
-              <td class="mono" data-label="Expires">{{ k.expires }}</td>
-              <td class="mono" data-label="HWID" style="max-width:180px;overflow-wrap:anywhere">{{ k.hwid or '—' }}</td>
-              <td class="mono" data-label="Uses">{{ k.uses }}</td>
-              <td class="muted" data-label="Note" style="max-width:180px;overflow-wrap:anywhere">{{ k.note or '—' }}</td>
-              <td data-label="Actions">
-                <div class="actions">
-                  <form method="post" action="/admin/reset-hwid/{{ k.id }}"><button class="btn xs alt" type="submit">Reset HWID</button></form>
-                  <form method="post" action="/admin/extend/{{ k.id }}"><input type="hidden" name="days" value="30"><button class="btn xs alt" type="submit">+30 days</button></form>
-                  <form method="post" action="/admin/ban/{{ k.id }}"><button class="btn xs warn" type="submit">{{ 'Unban' if k.status=='banned' else 'Ban' }}</button></form>
-                  <form method="post" action="/admin/delete/{{ k.id }}" onsubmit="return confirm('Delete this key?')"><button class="btn xs danger" type="submit">Delete</button></form>
-                </div>
-              </td>
-            </tr>
-          {% else %}
-            <tr><td colspan="8" class="muted" style="text-align:center;padding:28px">No keys yet.</td></tr>
-          {% endfor %}
-          </tbody>
-        </table>
-      </div>
-    </div>
-    <div class="foot">Lucifer panel · admin access only</div>
-  </main>
   <div class="toast" id="toast">Copied</div>
   <script>
-  document.querySelectorAll('.copy').forEach(b=>b.addEventListener('click',async()=>{
-    const text = b.dataset.copy || '';
-    try{await navigator.clipboard.writeText(text)}catch(e){
-      const t=document.createElement('textarea'); t.value=text; document.body.appendChild(t); t.select(); try{document.execCommand('copy')}catch(_){}
-      document.body.removeChild(t);
+  (function(){
+    var toast=document.getElementById('toast');
+    function showToast(msg){toast.textContent=msg;toast.classList.add('show');setTimeout(function(){toast.classList.remove('show')},1200);}
+    // copy
+    document.querySelectorAll('.copy').forEach(function(b){
+      b.addEventListener('click',async function(){
+        var text=b.dataset.copy||'';
+        try{await navigator.clipboard.writeText(text)}catch(e){
+          var t=document.createElement('textarea');t.value=text;document.body.appendChild(t);t.select();
+          try{document.execCommand('copy')}catch(_){}document.body.removeChild(t);
+        }
+        showToast('Copied');
+      });
+    });
+    // search filter
+    var search=document.getElementById('search');
+    if(search){search.addEventListener('input',function(){
+      var v=search.value.toLowerCase();
+      document.querySelectorAll('#keyRows tr[data-row]').forEach(function(tr){
+        tr.style.display = tr.textContent.toLowerCase().indexOf(v)>-1 ? '' : 'none';
+      });
+    });}
+    // edit dialog
+    var dlg=document.getElementById('editDlg'), form=document.getElementById('editForm');
+    var edKey=document.getElementById('edKey'), edNote=document.getElementById('edNote'),
+        edNum=document.getElementById('edNum'), edUnit=document.getElementById('edUnit'),
+        edHwid=document.getElementById('edHwid'), edBanned=document.getElementById('edBanned'), edRecalc=document.getElementById('edRecalc');
+    document.querySelectorAll('[data-edit]').forEach(function(btn){
+      btn.addEventListener('click',function(){
+        var d=btn.dataset;
+        form.action='/admin/edit/'+d.id;
+        edKey.textContent=d.key||'';
+        edNote.value=d.note||'';
+        edNum.value=d.num||'0';
+        edUnit.value=d.unit||'days';
+        edHwid.value=d.hwid||'';
+        edBanned.checked=d.banned==='1';
+        edRecalc.checked=false;
+        if(typeof dlg.showModal==='function'){dlg.showModal()}else{dlg.setAttribute('open','')}
+      });
+    });
+    function closeDlg(){if(typeof dlg.close==='function'){dlg.close()}else{dlg.removeAttribute('open')}}
+    document.getElementById('editClose').addEventListener('click',closeDlg);
+    document.getElementById('editCancel').addEventListener('click',closeDlg);
+    dlg.addEventListener('click',function(e){if(e.target===dlg)closeDlg()});
+    // advanced custom key mode
+    var ck=document.getElementById('customKey'), randomFields=document.getElementById('randomFields'),
+        customDaysWrap=document.getElementById('customDaysWrap'), daysCustomView=document.getElementById('daysCustomView'),
+        realDays=randomFields.querySelector('input[name="days"]'), modeText=document.getElementById('createModeText'),
+        createBtn=document.getElementById('createBtn');
+    function syncMode(){
+      var on=(ck.value||'').trim().length>0;
+      randomFields.style.display=on?'none':'';
+      customDaysWrap.style.display=on?'':'none';
+      modeText.textContent=on?'Custom key mode':'Random mode';
+      createBtn.textContent=on?'Create custom key':'Generate keys';
+      if(on){daysCustomView.value=realDays.value;}
     }
-    const t=document.getElementById('toast'); t.textContent='Copied'; t.classList.add('show');
-    setTimeout(()=>t.classList.remove('show'),1200);
-  }));
-  const ck=document.getElementById('customKey');
-  const randomFields=document.getElementById('randomFields');
-  const customDaysWrap=document.getElementById('customDaysWrap');
-  const daysCustomView=document.getElementById('daysCustomView');
-  const realDays=randomFields.querySelector('input[name="days"]');
-  const modeText=document.getElementById('createModeText');
-  const createBtn=document.getElementById('createBtn');
-  function syncMode(){
-    const on = (ck.value||'').trim().length > 0;
-    randomFields.style.display = on ? 'none' : '';
-    customDaysWrap.style.display = on ? '' : 'none';
-    modeText.textContent = on ? 'Custom key mode' : 'Random mode';
-    createBtn.textContent = on ? 'Create custom key' : 'Generate keys';
-    if(on){ daysCustomView.value = realDays.value; }
-  }
-  ck.addEventListener('input', syncMode);
-  daysCustomView.addEventListener('input', ()=>{ realDays.value = daysCustomView.value; });
-  realDays.addEventListener('input', ()=>{ daysCustomView.value = realDays.value; });
-  syncMode();
+    ck.addEventListener('input',syncMode);
+    daysCustomView.addEventListener('input',function(){realDays.value=daysCustomView.value;});
+    realDays.addEventListener('input',function(){daysCustomView.value=realDays.value;});
+    syncMode();
+    // highlight scroll
+    var hl=document.querySelector('tr.hl');
+    if(hl){setTimeout(function(){hl.scrollIntoView({block:'center',behavior:'smooth'})},120);}
+  })();
   </script>
 </body>
 </html>
