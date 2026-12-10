@@ -1,8 +1,8 @@
 {
-  "versionCode": 34,
-  "versionName": "2.1.1",
-  "url": "https://github.com/sid238/zorvex-auth/releases/download/v2.1.1-test/lucifer_34.apk",
-  "message": "Lucifer 2.1.1 update available.",
+  "versionCode": 35,
+  "versionName": "2.1.2",
+  "url": "https://github.com/sid238/zorvex-auth/releases/download/v2.1.2-test/lucifer_35.apk",
+  "message": "Lucifer 2.1.2 update available.",
   "force": false,
   "inAppDownload": true
 }
