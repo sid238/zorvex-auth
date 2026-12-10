@@ -29,12 +29,17 @@ jobs:
           distribution: temurin
           java-version: "17"
 
-      - uses: android-actions/setup-android@v3
-
-      - name: Install build-tools (apksigner/zipalign/aapt)
+      - name: Install Android build-tools
         run: |
-          yes | sdkmanager "build-tools;30.0.3" >/dev/null
-          echo "$ANDROID_HOME/build-tools/30.0.3" >> "$GITHUB_PATH"
+          SDK="${ANDROID_HOME:-/usr/local/lib/android/sdk}"
+          SDKM="$SDK/cmdline-tools/latest/bin/sdkmanager"
+          [ -x "$SDKM" ] || SDKM="$(command -v sdkmanager)"
+          yes | "$SDKM" --licenses >/dev/null 2>&1 || true
+          if [ ! -x "$SDK/build-tools/30.0.3/apksigner" ]; then
+            yes | "$SDKM" "build-tools;30.0.3" "platform-tools" >/dev/null
+          fi
+          ls -l "$SDK/build-tools/30.0.3/apksigner" "$SDK/build-tools/30.0.3/zipalign" "$SDK/build-tools/30.0.3/aapt"
+          echo "ANDROID_BT=$SDK/build-tools/30.0.3" >> "$GITHUB_ENV"
 
       - name: Fetch apktool
         run: |
@@ -66,9 +71,9 @@ jobs:
           BASELINE_SRC_VC: "28"
           FLOOR_VC: "30"
         run: |
-          export APKSIGNER="$ANDROID_HOME/build-tools/30.0.3/apksigner"
-          export ZIPALIGN="$ANDROID_HOME/build-tools/30.0.3/zipalign"
-          export PATH="$ANDROID_HOME/build-tools/30.0.3:$PATH"
+          export APKSIGNER="$ANDROID_BT/apksigner"
+          export ZIPALIGN="$ANDROID_BT/zipalign"
+          export PATH="$ANDROID_BT:$PATH"
           FLAG=""
           if [ "${{ github.event.inputs.dry_run }}" = "true" ]; then FLAG="--dry-run"; fi
           python3 .github/scripts/auto_update.py $FLAG
