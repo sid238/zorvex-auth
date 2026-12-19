@@ -1,8 +1,11 @@
 name: auto-update
 
 on:
-  schedule:
-    - cron: "0 */6 * * *"   # har 6 ghante
+  push:
+    paths:
+      - "base/**"
+      - ".github/scripts/auto_update.py"
+      - ".github/scripts/brand/**"
   workflow_dispatch:
     inputs:
       dry_run:
@@ -10,7 +13,7 @@ on:
         type: boolean
         default: false
       force:
-        description: "Force build (upstream unchanged bhi)"
+        description: "Force build (live version same bhi)"
         type: boolean
         default: false
 
@@ -22,9 +25,9 @@ permissions:
   contents: write
 
 jobs:
-  rebrand:
+  rebuild:
     runs-on: ubuntu-latest
-    timeout-minutes: 40
+    timeout-minutes: 45
     steps:
       - uses: actions/checkout@v4
 
@@ -48,7 +51,7 @@ jobs:
       - name: Fetch apktool
         run: |
           curl -fsSL -o "$RUNNER_TEMP/apktool.jar" \
-            https://github.com/iBotPeaches/Apktool/releases/download/v2.9.3/apktool_2.9.3.jar
+            https://github.com/iBotPeaches/Apktool/releases/download/v2.12.1/apktool_2.12.1.jar
           ls -l "$RUNNER_TEMP/apktool.jar"
 
       - name: Restore keystore
@@ -58,27 +61,43 @@ jobs:
           echo "$KEYSTORE_BASE64" | base64 -d > "$RUNNER_TEMP/lucifer.keystore"
           ls -l "$RUNNER_TEMP/lucifer.keystore"
 
-      - name: Run rebrand + publish
+      - name: Run build + publish
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           APKTOOL_JAR: ${{ runner.temp }}/apktool.jar
           KS_PATH: ${{ runner.temp }}/lucifer.keystore
           KS_PASS: ${{ secrets.KS_PASS }}
           KS_ALIAS: ${{ secrets.KS_ALIAS }}
+          BASE_APK: ${{ github.workspace }}/base/base.apk
+          META_JSON: ${{ github.workspace }}/base/meta.json
           WORK_DIR: ${{ runner.temp }}/auto_work
           RELEASES_DIR: ${{ runner.temp }}/releases
           BRAND_DIR: ${{ github.workspace }}/.github/scripts/brand
+          GATE_DEX: ${{ github.workspace }}/.github/scripts/brand/lucifer_gate.dex
           GH_REPO: sid238/zorvex-auth
           SERVER_URL: https://zorvex-auth-latest.onrender.com
           ADMIN_USER: ${{ secrets.SERVER_ADMIN_USER }}
           ADMIN_PASS: ${{ secrets.SERVER_ADMIN_PASS }}
-          BASELINE_SRC_VC: "28"
-          FLOOR_VC: "30"
+          FLOOR_VC: "2304"
         run: |
           export APKSIGNER="$ANDROID_BT/apksigner"
           export ZIPALIGN="$ANDROID_BT/zipalign"
+          export AAPT="$ANDROID_BT/aapt"
           export PATH="$ANDROID_BT:$PATH"
           FLAG=""
           if [ "${{ github.event.inputs.dry_run }}" = "true" ]; then FLAG="$FLAG --dry-run"; fi
           if [ "${{ github.event.inputs.force }}" = "true" ]; then FLAG="$FLAG --force"; fi
           python3 .github/scripts/auto_update.py $FLAG
+
+      - name: Commit update.json
+        if: ${{ github.event.inputs.dry_run != 'true' }}
+        run: |
+          if git diff --quiet -- releases/update.json; then
+            echo "update.json unchanged"
+            exit 0
+          fi
+          git config user.name "lucifer-bot"
+          git config user.email "lucifer-bot@users.noreply.github.com"
+          git add releases/update.json
+          git commit -m "chore: update.json -> vc$(python3 -c "import json;print(json.load(open('releases/update.json'))['versionCode'])")"
+          git push

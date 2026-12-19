@@ -45,6 +45,14 @@
 </head>
 <body>
   <div class="wrap">
+    {% if maintenance %}
+    <div style="display:flex;align-items:center;gap:11px;flex-wrap:wrap;margin-top:16px;padding:11px 14px;border-radius:12px;
+      border:1px solid rgba(251,191,36,.32);background:linear-gradient(90deg,rgba(251,191,36,.13),rgba(251,191,36,.04));
+      color:#fde68a;font-size:12.5px">
+      <span style="width:8px;height:8px;border-radius:50%;background:#fbbf24;box-shadow:0 0 0 4px rgba(251,191,36,.18)"></span>
+      <b style="color:#fef3c7">Maintenance mode active.</b> App logins are temporarily blocked. {{ maintenance_message }}
+    </div>
+    {% endif %}
     <div class="nav">
       <a class="brand" href="/">
         <div class="mark">L</div>

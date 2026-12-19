@@ -70,6 +70,10 @@ class AppConfig(Base):
     update_apk_url = Column(String, default="")
     update_message = Column(String, default="")
     update_force = Column(Boolean, default=False)
+    maintenance = Column(Boolean, default=False)
+    maintenance_message = Column(String, default="")
+    notice = Column(String, default="")
+    notice_at = Column(DateTime, nullable=True)
 
 class LicenseKey(Base):
     __tablename__ = "keys"
@@ -136,6 +140,10 @@ def _migrate():
             ("update_apk_url", "VARCHAR DEFAULT ''"),
             ("update_message", "VARCHAR DEFAULT ''"),
             ("update_force", "BOOLEAN DEFAULT FALSE"),
+            ("maintenance", "BOOLEAN DEFAULT FALSE"),
+            ("maintenance_message", "VARCHAR DEFAULT ''"),
+            ("notice", "VARCHAR DEFAULT ''"),
+            ("notice_at", "TIMESTAMP"),
         ]
         for name, typ in add:
             if name not in acol:
@@ -548,7 +556,7 @@ def home(request: Request, d: Session = Depends(db)):
     c = ensure_config(d)
     total = d.query(LicenseKey).count()
     active = d.query(LicenseKey).filter(LicenseKey.banned == False).count()
-    return templates.TemplateResponse("home.html", {"request": request, "app_name": c.app_name, "owner_id": c.owner_id, "total": total, "active": active})
+    return templates.TemplateResponse("home.html", {"request": request, "app_name": c.app_name, "owner_id": c.owner_id, "total": total, "active": active, "maintenance": bool(c.maintenance), "maintenance_message": c.maintenance_message or ""})
 
 @app.get("/health")
 def health(d: Session = Depends(db)):
@@ -564,6 +572,11 @@ def health(d: Session = Depends(db)):
         "db_kind": "postgresql" if DB_URL.startswith("postgresql") else "sqlite",
         "ts": int(time.time()),
     }
+    try:
+        c = ensure_config(d)
+        payload["maintenance"] = bool(c.maintenance)
+    except Exception:
+        pass
     return JSONResponse(payload, status_code=200 if db_ok else 503)
 
 # Update manifest for APK (GitHubUpdater-compatible).
@@ -648,6 +661,21 @@ def keyauth_api(request: Request, d: Session = Depends(db)):
     if ver and c.app_version and not hmac.compare_digest(ver, c.app_version):
         return JSONResponse({"success": False, "message": "Invalid application version"})
 
+    if t == "notice":
+        vc = c.update_version_code if c.update_version_code is not None else UPDATE_VERSION_CODE
+        return JSONResponse({
+            "success": True,
+            "maintenance": bool(c.maintenance),
+            "maintenance_message": c.maintenance_message or "",
+            "notice": c.notice or "",
+            "notice_at": int(_aware_utc(c.notice_at).timestamp()) if c.notice_at else 0,
+            "versionCode": int(vc),
+            "versionName": c.update_version_name or UPDATE_VERSION_NAME,
+            "apkUrl": c.update_apk_url or UPDATE_APK_URL,
+            "message": c.update_message or UPDATE_MESSAGE,
+            "force": bool(c.update_force),
+        })
+
     if t == "init":
         if not RL.allow(f"init:{ip}", 30, 600):
             return JSONResponse({"success": False, "message": "Too many sessions. Try again later."}, status_code=429, headers={"Retry-After": "60"})
@@ -664,6 +692,9 @@ def keyauth_api(request: Request, d: Session = Depends(db)):
             "success": True,
             "sessionid": sid,
             "appinfo": {"name": c.app_name, "version": c.app_version, "numUsers": str(total), "numKeys": str(total)},
+            "notice": c.notice or "",
+            "maintenance": bool(c.maintenance),
+            "maintenance_message": c.maintenance_message or "",
         })
 
     if t == "license":
@@ -671,6 +702,8 @@ def keyauth_api(request: Request, d: Session = Depends(db)):
             return JSONResponse({"success": False, "message": "Too many failed attempts. Try again later."}, status_code=429, headers={"Retry-After": "900"})
         if not RL.allow(f"lic:{ip}", 60, 60):
             return JSONResponse({"success": False, "message": "Too many requests. Try again later."}, status_code=429, headers={"Retry-After": "60"})
+        if c.maintenance:
+            return JSONResponse({"success": False, "message": c.maintenance_message or "Server is under maintenance. Please try again later."})
 
         key = (request.query_params.get("key") or "").strip()
         hwid = (request.query_params.get("hwid") or "").strip()
@@ -738,6 +771,47 @@ def keyauth_api(request: Request, d: Session = Depends(db)):
         })
 
     return JSONResponse({"success": False, "message": "Invalid request"})
+
+@app.post("/admin/maintenance")
+def admin_maintenance(
+    request: Request,
+    enabled: str = Form("0"),
+    message: str = Form(""),
+    d: Session = Depends(db),
+):
+    redir = admin_required(request)
+    if redir: return redir
+    c = ensure_config(d)
+    c.maintenance = str(enabled).strip().lower() in ("1", "true", "on", "yes")
+    c.maintenance_message = (message or "").strip()[:240]
+    d.commit()
+    audit(d, "maintenance", request, ("ON " if c.maintenance else "OFF ") + c.maintenance_message[:120])
+    state = "ON" if c.maintenance else "OFF"
+    return RedirectResponse(f"/admin?msg=Maintenance+{state}#maintenance", status_code=302)
+
+@app.post("/admin/notice")
+def admin_notice(
+    request: Request,
+    notice: str = Form(""),
+    action: str = Form("send"),
+    d: Session = Depends(db),
+):
+    redir = admin_required(request)
+    if redir: return redir
+    c = ensure_config(d)
+    if (action or "").strip().lower() == "clear":
+        c.notice = ""
+        c.notice_at = None
+        audit(d, "notice_clear", request, "")
+        return RedirectResponse("/admin?msg=Notice+cleared#notice", status_code=302)
+    text = (notice or "").strip()[:500]
+    if not text:
+        return RedirectResponse("/admin?err=Notice+text+required#notice", status_code=302)
+    c.notice = text
+    c.notice_at = now()
+    d.commit()
+    audit(d, "notice_send", request, text[:120])
+    return RedirectResponse("/admin?msg=Notice+sent+to+all+users#notice", status_code=302)
 
 # -------- Admin --------
 @app.get("/admin/login", response_class=HTMLResponse)
@@ -835,6 +909,15 @@ def admin_dash(request: Request, d: Session = Depends(db)):
         "highlight": request.query_params.get("highlight", ""),
         "db_kind": "postgresql" if DB_URL.startswith("postgresql") else "sqlite",
         "audit_count": audit_count,
+        "maintenance": bool(c.maintenance),
+        "maintenance_message": c.maintenance_message or "",
+        "notice": c.notice or "",
+        "notice_at": c.notice_at.strftime('%d %b %Y · %H:%M') if c.notice_at else "",
+        "update_vc": int(c.update_version_code or UPDATE_VERSION_CODE),
+        "update_vn": c.update_version_name or UPDATE_VERSION_NAME,
+        "update_url": c.update_apk_url or UPDATE_APK_URL,
+        "update_msg": c.update_message or UPDATE_MESSAGE,
+        "update_force": bool(c.update_force),
     }
     return templates.TemplateResponse("admin.html", ctx)
 

@@ -7,181 +7,213 @@
 <title>{{ app_name }} · Control Room</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Fira+Code:wght@400;500;600&family=Fira+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Sora:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
 <style>
   :root{
-    --bg:#0a1020; --bg-2:#0f172a;
-    --surface:rgba(27,35,54,.72); --surface-solid:#141d2f; --surface-2:#1b2336;
-    --line:rgba(148,163,184,.16); --line-strong:rgba(148,163,184,.28);
-    --text:#f1f5fb; --muted:#9aa7bd; --soft:#6b7893;
-    --accent:#22c55e; --accent-2:#16a34a; --accent-ink:#04120a;
-    --warn:#fbbf24; --danger:#f87171; --sky:#38bdf8;
-    --ring:0 0 0 3px rgba(34,197,94,.22);
-    --radius:18px; --radius-sm:12px;
-    --font:"Fira Sans",ui-sans-serif,system-ui,-apple-system,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;
-    --mono:"Fira Code",ui-monospace,SFMono-Regular,Menlo,monospace;
+    --bg:#060a12; --bg-2:#0a1120;
+    --panel:rgba(15,23,42,.62); --panel-solid:#0d1526; --panel-2:#111c31;
+    --line:rgba(148,163,184,.14); --line-2:rgba(148,163,184,.26);
+    --text:#eef4ff; --muted:#93a1ba; --soft:#61708c;
+    --green:#34d399; --green-2:#10b981; --green-ink:#04120c;
+    --sky:#38bdf8; --amber:#fbbf24; --red:#fb7185; --violet:#a78bfa;
+    --ring:0 0 0 3px rgba(52,211,153,.18);
+    --r:16px; --r-sm:11px;
+    --font:"Sora",ui-sans-serif,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;
+    --mono:"JetBrains Mono",ui-monospace,SFMono-Regular,Menlo,monospace;
   }
   *{box-sizing:border-box}
   html{scroll-behavior:smooth}
-  body{margin:0;color:var(--text);font:14px/1.55 var(--font);-webkit-text-size-adjust:100%;
+  body{margin:0;color:var(--text);font:13.5px/1.6 var(--font);-webkit-text-size-adjust:100%;
     background:
-      radial-gradient(900px 520px at 10% -12%,rgba(34,197,94,.12),transparent 60%),
-      radial-gradient(820px 520px at 102% -6%,rgba(56,189,248,.10),transparent 55%),
-      radial-gradient(700px 700px at 50% 120%,rgba(22,163,74,.06),transparent 60%),
+      radial-gradient(1000px 600px at 8% -14%,rgba(52,211,153,.10),transparent 62%),
+      radial-gradient(900px 560px at 104% -8%,rgba(56,189,248,.09),transparent 58%),
+      radial-gradient(760px 760px at 52% 118%,rgba(167,139,250,.06),transparent 62%),
       var(--bg);
-    background-attachment:fixed;
-  }
+    background-attachment:fixed;min-height:100vh}
   a{color:inherit}
   .mono{font-family:var(--mono);font-variant-numeric:tabular-nums}
-  /* ---------- Header ---------- */
-  .top{position:sticky;top:0;z-index:40;border-bottom:1px solid var(--line);
-    background:rgba(10,16,32,.72);backdrop-filter:blur(16px) saturate(140%);-webkit-backdrop-filter:blur(16px)}
-  .top-in{max-width:1200px;margin:0 auto;display:flex;align-items:center;gap:14px;padding:12px 20px}
-  .brand{display:flex;align-items:center;gap:10px;min-width:0;text-decoration:none}
-  .mark{width:34px;height:34px;border-radius:10px;flex:0 0 34px;display:grid;place-items:center;font-weight:700;color:var(--accent-ink);
-    background:linear-gradient(145deg,#4ade80,#22c55e 55%,#15803d);box-shadow:0 6px 18px rgba(34,197,94,.28)}
+  /* ---------- top bar ---------- */
+  .top{position:sticky;top:0;z-index:50;border-bottom:1px solid var(--line);
+    background:rgba(6,10,18,.74);backdrop-filter:blur(18px) saturate(150%);-webkit-backdrop-filter:blur(18px) saturate(150%)}
+  .top-in{max-width:1240px;margin:0 auto;display:flex;align-items:center;gap:14px;padding:11px 20px}
+  .brand{display:flex;align-items:center;gap:10px;text-decoration:none;min-width:0}
+  .mark{width:36px;height:36px;border-radius:11px;flex:0 0 36px;display:grid;place-items:center;font-weight:700;color:var(--green-ink);
+    background:linear-gradient(150deg,#6ee7b7,#34d399 52%,#059669);box-shadow:0 8px 22px rgba(52,211,153,.25);font-size:15px}
   .brand-txt{display:flex;flex-direction:column;line-height:1.15;min-width:0}
-  .brand-name{font-size:14px;font-weight:600;letter-spacing:.01em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-  .brand-sub{font-size:11px;color:var(--muted)}
-  nav.nav{display:flex;gap:4px;margin-left:10px;flex-wrap:wrap}
+  .brand-name{font-size:13.5px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;letter-spacing:.01em}
+  .brand-sub{font-size:10.5px;color:var(--soft);letter-spacing:.08em;text-transform:uppercase}
+  nav.nav{display:flex;gap:2px;margin-left:8px;flex-wrap:wrap}
   nav.nav a{padding:8px 11px;border-radius:9px;font-size:12.5px;color:var(--muted);text-decoration:none;transition:.16s}
-  nav.nav a:hover{color:var(--text);background:rgba(148,163,184,.1)}
+  nav.nav a:hover{color:var(--text);background:rgba(148,163,184,.09)}
   .spacer{flex:1}
   .top-actions{display:flex;align-items:center;gap:8px;flex-wrap:wrap;justify-content:flex-end}
-  .chip{display:inline-flex;align-items:center;gap:6px;font-size:11.5px;color:var(--muted);
-    padding:6px 10px;border-radius:999px;border:1px solid var(--line);background:rgba(27,35,54,.6)}
-  .dot{width:7px;height:7px;border-radius:50%;background:var(--accent);box-shadow:0 0 0 3px rgba(34,197,94,.18)}
-  .ghost{padding:8px 12px;border-radius:9px;border:1px solid var(--line);background:rgba(27,35,54,.5);color:var(--muted);
+  .chip{display:inline-flex;align-items:center;gap:6px;font-size:11px;color:var(--muted);
+    padding:6px 10px;border-radius:999px;border:1px solid var(--line);background:rgba(15,23,42,.55)}
+  .dot{width:7px;height:7px;border-radius:50%;background:var(--green);box-shadow:0 0 0 3px rgba(52,211,153,.16)}
+  .dot.warn{background:var(--amber);box-shadow:0 0 0 3px rgba(251,191,36,.16)}
+  .ghost{padding:8px 12px;border-radius:9px;border:1px solid var(--line);background:rgba(15,23,42,.45);color:var(--muted);
     text-decoration:none;font-size:12px;white-space:nowrap;transition:.16s;cursor:pointer}
-  .ghost:hover{color:var(--text);border-color:var(--line-strong);background:rgba(148,163,184,.1)}
-  /* ---------- Layout ---------- */
-  main{max-width:1200px;margin:0 auto;padding:26px 20px 10px}
-  section{scroll-margin-top:76px}
-  .sec-head{display:flex;align-items:flex-end;justify-content:space-between;gap:12px;margin:0 0 14px;flex-wrap:wrap}
-  .eyebrow{font-size:11px;letter-spacing:.14em;text-transform:uppercase;color:var(--accent);font-weight:600}
-  h2{margin:2px 0 0;font-size:19px;font-weight:600;letter-spacing:-.01em}
-  .sub{color:var(--muted);font-size:13px;margin:2px 0 0}
-  /* ---------- Hero ---------- */
+  .ghost:hover{color:var(--text);border-color:var(--line-2);background:rgba(148,163,184,.09)}
+  /* ---------- layout ---------- */
+  main{max-width:1240px;margin:0 auto;padding:24px 20px 8px}
+  section{scroll-margin-top:78px}
+  .sec-head{display:flex;align-items:flex-end;justify-content:space-between;gap:12px;margin:0 0 13px;flex-wrap:wrap}
+  .eyebrow{font-size:10.5px;letter-spacing:.16em;text-transform:uppercase;color:var(--green);font-weight:600}
+  h2{margin:2px 0 0;font-size:18px;font-weight:600;letter-spacing:-.01em}
+  .sub{color:var(--muted);font-size:12.5px;margin:2px 0 0}
+  .card{border:1px solid var(--line);border-radius:var(--r);background:var(--panel);backdrop-filter:blur(14px);
+    -webkit-backdrop-filter:blur(14px);padding:18px;min-width:0}
+  .card.tight{padding:14px}
+  .grid2{display:grid;grid-template-columns:1.15fr .85fr;gap:14px}
+  .grid3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px}
+  /* ---------- hero ---------- */
   .hero{position:relative;overflow:hidden;border:1px solid var(--line);border-radius:22px;padding:26px;
-    background:linear-gradient(180deg,rgba(27,35,54,.78),rgba(15,23,42,.66));backdrop-filter:blur(14px);
-    box-shadow:0 24px 60px -30px rgba(0,0,0,.8)}
-  .hero::after{content:"";position:absolute;inset:auto -20% -60% auto;width:420px;height:420px;
-    background:radial-gradient(circle,rgba(34,197,94,.16),transparent 65%);pointer-events:none}
-  .hero h1{margin:8px 0 6px;font-size:clamp(22px,3.4vw,30px);line-height:1.12;letter-spacing:-.02em;font-weight:700}
-  .hero p{margin:0;color:var(--muted);max-width:60ch;font-size:13.5px}
-  .hero-cta{display:flex;gap:10px;margin-top:18px;flex-wrap:wrap}
-  .stats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;margin-top:20px;position:relative;z-index:1}
-  .stat{border:1px solid var(--line);border-radius:14px;padding:14px 15px;background:rgba(15,23,42,.55)}
-  .stat b{display:block;font-size:26px;font-weight:700;line-height:1.05;letter-spacing:-.02em;font-variant-numeric:tabular-nums}
-  .stat span{display:block;margin-top:7px;font-size:11px;color:var(--muted);letter-spacing:.02em}
-  .stat.a b{color:var(--accent)} .stat.u b{color:var(--sky)} .stat.b b{color:var(--warn)}
-  /* ---------- Plans ---------- */
-  .plans{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:12px;margin-top:8px}
-  .plan{position:relative;display:flex;flex-direction:column;border:1px solid var(--line);border-radius:16px;
-    padding:16px;background:linear-gradient(180deg,rgba(27,35,54,.72),rgba(15,23,42,.6));backdrop-filter:blur(10px);
-    transition:transform .18s ease,border-color .18s ease,box-shadow .18s ease}
-  .plan:hover{transform:translateY(-3px);border-color:var(--line-strong);box-shadow:0 22px 40px -28px rgba(0,0,0,.9)}
-  .plan.featured{border-color:rgba(34,197,94,.5);box-shadow:0 0 0 1px rgba(34,197,94,.22),0 22px 46px -30px rgba(34,197,94,.5)}
-  .plan.featured::before{content:"";position:absolute;inset:0;border-radius:16px;pointer-events:none;
-    background:linear-gradient(180deg,rgba(34,197,94,.08),transparent 40%)}
+    background:linear-gradient(170deg,rgba(17,28,49,.82),rgba(10,17,32,.7));backdrop-filter:blur(16px);
+    box-shadow:0 30px 70px -40px rgba(0,0,0,.9)}
+  .hero::before{content:"";position:absolute;inset:0;pointer-events:none;
+    background:radial-gradient(560px 300px at 88% -20%,rgba(52,211,153,.16),transparent 70%)}
+  .hero h1{margin:9px 0 6px;font-size:clamp(22px,3.2vw,29px);line-height:1.12;letter-spacing:-.025em;font-weight:700}
+  .hero p{margin:0;color:var(--muted);max-width:62ch;font-size:13px}
+  .hero-cta{display:flex;gap:10px;margin-top:18px;flex-wrap:wrap;position:relative;z-index:1}
+  .stats{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:10px;margin-top:20px;position:relative;z-index:1}
+  .stat{border:1px solid var(--line);border-radius:13px;padding:12px 13px;background:rgba(10,17,32,.5)}
+  .stat b{display:block;font-size:23px;font-weight:700;line-height:1.05;letter-spacing:-.02em;font-variant-numeric:tabular-nums}
+  .stat span{display:block;margin-top:6px;font-size:10.5px;color:var(--muted);letter-spacing:.03em}
+  .stat.a b{color:var(--green)} .stat.u b{color:var(--sky)} .stat.x b{color:var(--red)} .stat.m b{color:var(--amber)}
+  /* ---------- banner ---------- */
+  .banner{display:flex;align-items:center;gap:12px;flex-wrap:wrap;border:1px solid rgba(251,191,36,.32);
+    background:linear-gradient(90deg,rgba(251,191,36,.13),rgba(251,191,36,.04));color:#fde68a;
+    border-radius:14px;padding:12px 15px;margin-bottom:14px;font-size:12.5px}
+  .banner .pulse{width:9px;height:9px;border-radius:50%;background:var(--amber);box-shadow:0 0 0 4px rgba(251,191,36,.18)}
+  .banner b{color:#fef3c7}
+  /* ---------- plans ---------- */
+  .plans{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:11px}
+  .plan{position:relative;display:flex;flex-direction:column;border:1px solid var(--line);border-radius:15px;
+    padding:15px;background:linear-gradient(180deg,rgba(17,28,49,.7),rgba(10,17,32,.55));transition:.18s}
+  .plan:hover{transform:translateY(-3px);border-color:var(--line-2);box-shadow:0 24px 44px -32px rgba(0,0,0,.95)}
+  .plan.featured{border-color:rgba(52,211,153,.42);box-shadow:0 0 0 1px rgba(52,211,153,.16),0 24px 48px -34px rgba(52,211,153,.5)}
   .plan-head{display:flex;align-items:center;justify-content:space-between;gap:8px}
-  .plan-name{font-size:13px;font-weight:600;letter-spacing:.02em}
-  .plan-badge{font-size:9.5px;font-weight:600;letter-spacing:.08em;text-transform:uppercase;color:var(--accent-ink);
-    background:linear-gradient(145deg,#4ade80,#22c55e);padding:3px 8px;border-radius:999px;white-space:nowrap}
-  .plan-price{font-size:30px;font-weight:700;letter-spacing:-.03em;margin:8px 0 0;line-height:1}
-  .plan-price small{font-size:12px;font-weight:500;color:var(--muted);letter-spacing:0;margin-left:4px}
-  .plan-tag{color:var(--muted);font-size:12px;margin-top:3px}
-  .plan-perks{list-style:none;padding:0;margin:12px 0 14px;display:grid;gap:6px}
-  .plan-perks li{position:relative;padding-left:18px;font-size:12px;color:#c7d0df}
-  .plan-perks li::before{content:"";position:absolute;left:2px;top:7px;width:7px;height:7px;border-radius:2px;
-    background:var(--accent);box-shadow:0 0 0 3px rgba(34,197,94,.14)}
+  .plan-name{font-size:12.5px;font-weight:600;letter-spacing:.02em}
+  .plan-badge{font-size:9px;font-weight:700;letter-spacing:.09em;text-transform:uppercase;color:var(--green-ink);
+    background:linear-gradient(150deg,#6ee7b7,#34d399);padding:3px 8px;border-radius:999px;white-space:nowrap}
+  .plan-price{font-size:27px;font-weight:700;letter-spacing:-.03em;margin:8px 0 0;line-height:1}
+  .plan-price small{font-size:11.5px;font-weight:500;color:var(--muted);letter-spacing:0;margin-left:4px}
+  .plan-tag{color:var(--muted);font-size:11.5px;margin-top:3px}
+  .plan-perks{list-style:none;padding:0;margin:11px 0 13px;display:grid;gap:5px}
+  .plan-perks li{position:relative;padding-left:17px;font-size:11.5px;color:#c2cde0}
+  .plan-perks li::before{content:"";position:absolute;left:2px;top:7px;width:6px;height:6px;border-radius:2px;
+    background:var(--green);box-shadow:0 0 0 3px rgba(52,211,153,.13)}
   .plan input{margin-top:auto}
-  .plan-btn{margin-top:10px;width:100%}
-  /* ---------- Cards / forms ---------- */
-  .card{border:1px solid var(--line);border-radius:var(--radius);background:var(--surface);backdrop-filter:blur(14px);
-    padding:18px;min-width:0}
-  .grid2{display:grid;grid-template-columns:1.1fr .9fr;gap:14px}
-  .kv{display:flex;align-items:flex-start;gap:10px;padding:11px 0;border-top:1px solid var(--line);font-size:13px}
-  .kv:first-of-type{border-top:0;padding-top:0}
-  .kv b{width:92px;flex:0 0 92px;color:var(--muted);font-weight:500}
-  .kv code{font:12px/1.5 var(--mono);color:#dbe4f0;overflow-wrap:anywhere;word-break:break-word;min-width:0}
-  .copy{margin-left:auto;padding:6px 10px;border-radius:8px;border:1px solid var(--line);background:var(--surface-2);
-    color:var(--muted);font-size:11px;cursor:pointer;flex:0 0 auto;transition:.16s}
-  .copy:hover{color:var(--text);border-color:var(--line-strong)}
-  label{display:block;font-size:12px;color:var(--muted);margin:12px 0 6px}
-  input,select{width:100%;padding:11px 12px;border-radius:10px;border:1px solid var(--line);background:#0d1526;
-    color:var(--text);font-size:14px;outline:none;min-width:0;font-family:inherit;transition:.16s}
-  input::placeholder{color:#5d6a82}
-  input:focus,select:focus{border-color:rgba(34,197,94,.55);box-shadow:var(--ring)}
-  .row{display:grid;grid-template-columns:1fr 1fr;gap:12px}
-  .row3{display:grid;grid-template-columns:1fr 1fr 1fr;gap:12px}
+  .plan-btn{margin-top:9px;width:100%}
+  /* ---------- forms ---------- */
+  label{display:block;font-size:11.5px;color:var(--muted);margin:11px 0 6px}
+  input,select,textarea{width:100%;padding:10px 12px;border-radius:10px;border:1px solid var(--line);background:#0a1223;
+    color:var(--text);font-size:13.5px;outline:none;min-width:0;font-family:inherit;transition:.16s}
+  textarea{resize:vertical;min-height:92px;line-height:1.55}
+  input::placeholder,textarea::placeholder{color:#4f5c74}
+  input:focus,select:focus,textarea:focus{border-color:rgba(52,211,153,.5);box-shadow:var(--ring)}
+  .row{display:grid;grid-template-columns:1fr 1fr;gap:11px}
+  .row3{display:grid;grid-template-columns:1fr 1fr 1fr;gap:11px}
   .btn{display:inline-flex;align-items:center;justify-content:center;gap:7px;min-height:40px;padding:10px 14px;border-radius:10px;
-    border:1px solid transparent;background:linear-gradient(180deg,#34d17b,#22c55e);color:var(--accent-ink);
-    font-size:12.5px;font-weight:600;cursor:pointer;white-space:nowrap;text-decoration:none;transition:.16s}
-  .btn:hover{filter:brightness(1.05);box-shadow:0 10px 22px -12px rgba(34,197,94,.7)}
-  .btn.alt{background:rgba(148,163,184,.1);color:var(--text);border-color:var(--line)}
-  .btn.alt:hover{border-color:var(--line-strong);box-shadow:none}
-  .btn.warn{background:transparent;color:var(--warn);border-color:rgba(251,191,36,.32)}
-  .btn.danger{background:transparent;color:var(--danger);border-color:rgba(248,113,113,.3)}
-  .btn.xs{min-height:30px;padding:6px 9px;font-size:11px;border-radius:8px}
+    border:1px solid transparent;background:linear-gradient(180deg,#3ddba0,#10b981);color:var(--green-ink);
+    font-size:12.5px;font-weight:600;cursor:pointer;white-space:nowrap;text-decoration:none;transition:.16s;font-family:inherit}
+  .btn:hover{filter:brightness(1.06);box-shadow:0 12px 24px -14px rgba(52,211,153,.75)}
+  .btn.alt{background:rgba(148,163,184,.09);color:var(--text);border-color:var(--line)}
+  .btn.alt:hover{border-color:var(--line-2);box-shadow:none}
+  .btn.warn{background:transparent;color:var(--amber);border-color:rgba(251,191,36,.32)}
+  .btn.danger{background:transparent;color:var(--red);border-color:rgba(251,113,133,.3)}
+  .btn.xs{min-height:29px;padding:5px 9px;font-size:10.5px;border-radius:8px}
   .btn.block{width:100%}
-  /* ---------- Keys toolbar/table ---------- */
+  .check{display:flex;align-items:center;gap:9px;margin:11px 0;font-size:12.5px;color:var(--muted)}
+  .check input{width:17px;height:17px;accent-color:var(--green);padding:0;flex:0 0 auto}
+  /* ---------- toggle switch ---------- */
+  .switch{position:relative;display:inline-flex;align-items:center;gap:11px;cursor:pointer;user-select:none}
+  .switch input{position:absolute;opacity:0;width:0;height:0}
+  .switch .track{width:54px;height:30px;border-radius:999px;background:rgba(148,163,184,.2);border:1px solid var(--line-2);
+    position:relative;transition:.2s;flex:0 0 54px}
+  .switch .track::after{content:"";position:absolute;top:3px;left:3px;width:22px;height:22px;border-radius:50%;
+    background:#cbd5e1;transition:.2s;box-shadow:0 2px 6px rgba(0,0,0,.4)}
+  .switch input:checked + .track{background:linear-gradient(180deg,#3ddba0,#10b981);border-color:rgba(52,211,153,.5)}
+  .switch input:checked + .track::after{left:27px;background:#04120c}
+  .switch .lbl{font-size:12.5px;color:var(--muted);font-weight:500}
+  .switch input:checked ~ .lbl{color:var(--green)}
+  /* ---------- keys ---------- */
   .toolbar{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:12px}
   .search{position:relative;flex:1;min-width:180px}
   .search input{padding-left:34px}
-  .search svg{position:absolute;left:11px;top:50%;transform:translateY(-50%);opacity:.55}
-  .table-wrap{overflow:auto;border:1px solid var(--line);border-radius:14px;-webkit-overflow-scrolling:touch}
+  .search svg{position:absolute;left:11px;top:50%;transform:translateY(-50%);opacity:.5}
+  .table-wrap{overflow:auto;border:1px solid var(--line);border-radius:13px;-webkit-overflow-scrolling:touch}
   table{width:100%;border-collapse:collapse;min-width:1040px}
-  th,td{padding:11px 10px;text-align:left;border-bottom:1px solid var(--line);font-size:12px;vertical-align:middle}
-  th{color:var(--muted);font-weight:500;font-size:10.5px;letter-spacing:.05em;text-transform:uppercase;white-space:nowrap;background:rgba(15,23,42,.5)}
-  tbody tr:hover td{background:rgba(148,163,184,.04)}
+  th,td{padding:10px 10px;text-align:left;border-bottom:1px solid var(--line);font-size:11.5px;vertical-align:middle}
+  th{color:var(--muted);font-weight:500;font-size:10px;letter-spacing:.06em;text-transform:uppercase;white-space:nowrap;
+    background:rgba(10,17,32,.55)}
+  tbody tr:hover td{background:rgba(148,163,184,.035)}
   td.keycell{max-width:250px}
   .keyval{display:flex;align-items:center;gap:8px;min-width:0}
-  .keyval .mono{overflow-wrap:anywhere;word-break:break-word;font-size:11.5px;color:#e2e8f4}
-  .metaline{color:var(--soft);font-size:10.5px;margin-top:3px}
-  .pill{display:inline-block;padding:3px 9px;border-radius:999px;font-size:10px;font-weight:500;border:1px solid var(--line);
-    color:var(--muted);background:rgba(148,163,184,.08);white-space:nowrap;text-transform:capitalize}
-  .pill.active{color:#86efac;border-color:rgba(34,197,94,.35);background:rgba(34,197,94,.12)}
-  .pill.unused{color:#bae6fd;border-color:rgba(56,189,248,.28);background:rgba(56,189,248,.08)}
-  .pill.expired{color:#fcd34d;border-color:rgba(251,191,36,.28);background:rgba(251,191,36,.08)}
-  .pill.banned{color:#fca5a5;border-color:rgba(248,113,113,.3);background:rgba(248,113,113,.1)}
+  .keyval .mono{overflow-wrap:anywhere;word-break:break-word;font-size:11px;color:#e2e8f4}
+  .metaline{color:var(--soft);font-size:10px;margin-top:3px}
+  .pill{display:inline-block;padding:3px 9px;border-radius:999px;font-size:9.5px;font-weight:500;border:1px solid var(--line);
+    color:var(--muted);background:rgba(148,163,184,.07);white-space:nowrap;text-transform:capitalize}
+  .pill.active{color:#86efac;border-color:rgba(52,211,153,.34);background:rgba(52,211,153,.11)}
+  .pill.unused{color:#bae6fd;border-color:rgba(56,189,248,.26);background:rgba(56,189,248,.07)}
+  .pill.expired{color:#fcd34d;border-color:rgba(251,191,36,.26);background:rgba(251,191,36,.07)}
+  .pill.banned{color:#fda4af;border-color:rgba(251,113,133,.3);background:rgba(251,113,133,.09)}
   .muted{color:var(--muted)} .soft{color:var(--soft)}
-  .actions{display:flex;gap:6px;flex-wrap:wrap}
+  .actions{display:flex;gap:5px;flex-wrap:wrap}
   .actions form{display:inline}
-  details.adv{margin-top:14px;border:1px solid var(--line);border-radius:12px;background:rgba(15,23,42,.4)}
-  details.adv>summary{cursor:pointer;padding:12px 14px;font-size:12.5px;color:var(--muted);list-style:none;user-select:none}
+  details.adv{margin-top:13px;border:1px solid var(--line);border-radius:12px;background:rgba(10,17,32,.4)}
+  details.adv>summary{cursor:pointer;padding:12px 14px;font-size:12px;color:var(--muted);list-style:none;user-select:none}
   details.adv>summary::-webkit-details-marker{display:none}
   details.adv[open]>summary{border-bottom:1px solid var(--line);color:var(--text)}
   details.adv .body{padding:4px 14px 16px}
-  .hint{margin:8px 0 0;color:var(--soft);font-size:11.5px;line-height:1.55}
-  /* ---------- Flash / footer ---------- */
-  .flash{margin:0 0 14px;padding:11px 14px;border-radius:12px;font-size:12.5px;border:1px solid var(--line);background:var(--surface)}
-  .flash.ok{border-color:rgba(34,197,94,.3);color:#bbf7d0;background:rgba(34,197,94,.08)}
-  .flash.err{border-color:rgba(248,113,113,.3);color:#fecaca;background:rgba(248,113,113,.08)}
-  footer.foot{max-width:1200px;margin:26px auto 0;padding:20px;border-top:1px solid var(--line);
-    display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;color:var(--soft);font-size:12px}
+  .hint{margin:8px 0 0;color:var(--soft);font-size:11px;line-height:1.55}
+  /* ---------- broadcast cards ---------- */
+  .state-card{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;
+    border:1px solid var(--line);border-radius:13px;padding:13px 15px;background:rgba(10,17,32,.45);margin-bottom:12px}
+  .state-card .st{display:flex;align-items:center;gap:10px;min-width:0}
+  .state-card .st b{font-size:12.5px;font-weight:600}
+  .state-card .st span{font-size:11px;color:var(--soft)}
+  .badge{display:inline-flex;align-items:center;gap:6px;padding:5px 11px;border-radius:999px;font-size:10.5px;font-weight:600;
+    letter-spacing:.04em;text-transform:uppercase;border:1px solid}
+  .badge.on{color:#86efac;border-color:rgba(52,211,153,.4);background:rgba(52,211,153,.12)}
+  .badge.off{color:var(--muted);border-color:var(--line-2);background:rgba(148,163,184,.07)}
+  .notice-preview{border:1px dashed var(--line-2);border-radius:12px;padding:13px 15px;background:rgba(56,189,248,.05);
+    color:#dbeafe;font-size:12.5px;white-space:pre-wrap;overflow-wrap:anywhere;margin-bottom:12px}
+  .notice-preview.empty{color:var(--soft);font-style:italic;background:rgba(148,163,184,.04)}
+  /* ---------- flash / footer ---------- */
+  .flash{margin:0 0 14px;padding:11px 14px;border-radius:12px;font-size:12.5px;border:1px solid var(--line);background:var(--panel)}
+  .flash.ok{border-color:rgba(52,211,153,.3);color:#bbf7d0;background:rgba(52,211,153,.08)}
+  .flash.err{border-color:rgba(251,113,133,.3);color:#fecdd3;background:rgba(251,113,133,.08)}
+  footer.foot{max-width:1240px;margin:26px auto 0;padding:20px;border-top:1px solid var(--line);
+    display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;color:var(--soft);font-size:11.5px}
   .foot .brand-mini{display:flex;align-items:center;gap:8px}
-  .foot .mark{width:24px;height:24px;flex-basis:24px;border-radius:7px;font-size:12px}
-  /* ---------- Dialog ---------- */
-  dialog.dlg{border:1px solid var(--line-strong);border-radius:18px;padding:0;background:var(--surface-solid);color:var(--text);
-    width:min(520px,calc(100vw - 28px));box-shadow:0 40px 90px -30px rgba(0,0,0,.9)}
-  dialog.dlg::backdrop{background:rgba(4,8,16,.66);backdrop-filter:blur(4px)}
-  .dlg-head{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:16px 18px;border-bottom:1px solid var(--line)}
-  .dlg-head h3{margin:0;font-size:15px;font-weight:600}
-  .dlg-body{padding:16px 18px}
-  .dlg-key{font-family:var(--mono);font-size:11.5px;color:#cfe0ff;background:rgba(15,23,42,.7);border:1px solid var(--line);
+  .foot .mark{width:23px;height:23px;flex-basis:23px;border-radius:7px;font-size:11px}
+  /* ---------- dialog / toast ---------- */
+  dialog.dlg{border:1px solid var(--line-2);border-radius:17px;padding:0;background:var(--panel-solid);color:var(--text);
+    width:min(520px,calc(100vw - 28px));box-shadow:0 44px 96px -34px rgba(0,0,0,.95)}
+  dialog.dlg::backdrop{background:rgba(3,6,12,.7);backdrop-filter:blur(4px)}
+  .dlg-head{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:15px 17px;border-bottom:1px solid var(--line)}
+  .dlg-head h3{margin:0;font-size:14.5px;font-weight:600}
+  .dlg-body{padding:15px 17px}
+  .dlg-key{font-family:var(--mono);font-size:11px;color:#cfe0ff;background:rgba(10,17,32,.7);border:1px solid var(--line);
     border-radius:9px;padding:9px 11px;overflow-wrap:anywhere;margin-bottom:6px}
-  .dlg-foot{display:flex;justify-content:flex-end;gap:10px;padding:14px 18px;border-top:1px solid var(--line)}
-  .check{display:flex;align-items:center;gap:9px;margin:12px 0;font-size:12.5px;color:var(--muted)}
-  .check input{width:18px;height:18px;accent-color:var(--accent);padding:0;flex:0 0 auto}
-  .x-btn{border:1px solid var(--line);background:transparent;color:var(--muted);width:32px;height:32px;border-radius:9px;cursor:pointer}
-  .toast{position:fixed;left:50%;bottom:22px;transform:translateX(-50%) translateY(14px);background:#132016;
-    border:1px solid rgba(34,197,94,.3);color:#bbf7d0;padding:10px 15px;border-radius:10px;font-size:12.5px;
+  .dlg-foot{display:flex;justify-content:flex-end;gap:10px;padding:13px 17px;border-top:1px solid var(--line)}
+  .x-btn{border:1px solid var(--line);background:transparent;color:var(--muted);width:31px;height:31px;border-radius:9px;cursor:pointer;font-size:16px;line-height:1}
+  .toast{position:fixed;left:50%;bottom:22px;transform:translateX(-50%) translateY(14px);background:#0c1a13;
+    border:1px solid rgba(52,211,153,.32);color:#bbf7d0;padding:10px 15px;border-radius:10px;font-size:12px;
     opacity:0;transition:.18s;pointer-events:none;z-index:80;max-width:calc(100vw - 32px)}
   .toast.show{opacity:1;transform:translateX(-50%) translateY(0)}
-  tr.hl td{background:rgba(34,197,94,.07)}
-  @media(max-width:1080px){.plans{grid-template-columns:repeat(3,minmax(0,1fr))}}
-  @media(max-width:920px){.grid2{grid-template-columns:1fr}}
+  tr.hl td{background:rgba(52,211,153,.06)}
+  .kv{display:flex;align-items:flex-start;gap:10px;padding:10px 0;border-top:1px solid var(--line);font-size:12.5px}
+  .kv:first-of-type{border-top:0;padding-top:0}
+  .kv b{width:96px;flex:0 0 96px;color:var(--muted);font-weight:500}
+  .kv code{font:11.5px/1.5 var(--mono);color:#dbe4f0;overflow-wrap:anywhere;word-break:break-word;min-width:0}
+  .copy{margin-left:auto;padding:5px 9px;border-radius:8px;border:1px solid var(--line);background:var(--panel-2);
+    color:var(--muted);font-size:10.5px;cursor:pointer;flex:0 0 auto;transition:.16s;font-family:inherit}
+  .copy:hover{color:var(--text);border-color:var(--line-2)}
+  .divider{height:1px;background:var(--line);margin:14px 0}
+  @media(max-width:1100px){.plans{grid-template-columns:repeat(3,minmax(0,1fr))}.stats{grid-template-columns:repeat(3,minmax(0,1fr))}}
+  @media(max-width:940px){.grid2,.grid3{grid-template-columns:1fr}}
   @media(max-width:760px){
     nav.nav{display:none}
     .stats{grid-template-columns:repeat(2,minmax(0,1fr))}
@@ -190,22 +222,22 @@
     table{min-width:0;display:block}
     thead{display:none}
     tbody{display:grid;gap:10px}
-    tr{display:block;background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:4px 12px}
+    tr{display:block;background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:4px 12px}
     td{display:flex;justify-content:space-between;align-items:flex-start;gap:12px;border-bottom:1px solid var(--line);
       padding:9px 0;text-align:right;max-width:none!important}
-    td::before{content:attr(data-label);color:var(--muted);font-size:11px;flex:0 0 92px;text-align:left}
+    td::before{content:attr(data-label);color:var(--muted);font-size:10.5px;flex:0 0 92px;text-align:left}
     td:first-child{display:block;text-align:left;padding-top:10px}
     td:first-child::before{display:none}
     td:last-child{border-bottom:0}
     .actions{justify-content:flex-end;width:100%}
-    tr.hl{border-color:rgba(34,197,94,.4)}
+    tr.hl{border-color:rgba(52,211,153,.4)}
   }
   @media(max-width:560px){
     main{padding:16px 14px}
     .top-in{padding:10px 14px}
     .plans{grid-template-columns:1fr}
     .hero{padding:18px;border-radius:18px}
-    input,select{font-size:16px}
+    input,select,textarea{font-size:16px}
     .btn{min-height:44px}
     .row,.row3{grid-template-columns:1fr}
     .kv{flex-wrap:wrap}.kv b{width:100%;flex-basis:100%}.copy{margin-left:0}
@@ -230,11 +262,13 @@
         <a href="#overview">Overview</a>
         <a href="#plans">Plans</a>
         <a href="#keys">Keys</a>
+        <a href="#maintenance">Maintenance</a>
+        <a href="#notice">Notice</a>
         <a href="#config">Config</a>
       </nav>
       <span class="spacer"></span>
       <div class="top-actions">
-        <span class="chip"><span class="dot"></span>{{ db_kind }}</span>
+        <span class="chip"><span class="dot {{ 'warn' if maintenance else '' }}"></span>{{ 'maintenance' if maintenance else db_kind }}</span>
         <a class="ghost" href="/admin/export">Export</a>
         <a class="ghost" href="/admin/logout">Sign out</a>
       </div>
@@ -244,22 +278,27 @@
   <main>
     {% if msg %}<div class="flash ok">{{ msg }}</div>{% endif %}
     {% if err %}<div class="flash err">{{ err }}</div>{% endif %}
+    {% if maintenance %}
+    <div class="banner"><span class="pulse"></span><b>Maintenance mode is ON.</b> All app logins are currently blocked. {{ maintenance_message }}</div>
+    {% endif %}
 
-    <!-- HERO -->
+    <!-- OVERVIEW -->
     <section id="overview">
       <div class="hero">
         <span class="eyebrow">Live overview</span>
         <h1>Welcome back, {{ admin_user }}.</h1>
-        <p>Generate licenses from a plan, manage every key, and keep your branding + API in sync — all from one control room.</p>
+        <p>Keys, plans, maintenance aur broadcast — poora control ek hi room me. Sab kuch live database se aa raha hai.</p>
         <div class="hero-cta">
           <a class="btn" href="#plans">Generate from plan</a>
           <a class="btn alt" href="#keys">Manage keys</a>
+          <a class="btn alt" href="#notice">Send notice</a>
         </div>
         <div class="stats">
-          <div class="stat"><b>{{ total }}</b><span>Total keys (latest 300)</span></div>
+          <div class="stat"><b>{{ total }}</b><span>Total keys</span></div>
           <div class="stat a"><b>{{ keys|selectattr('status','equalto','active')|list|length }}</b><span>Active</span></div>
           <div class="stat u"><b>{{ keys|selectattr('status','equalto','unused')|list|length }}</b><span>Unused</span></div>
-          <div class="stat b"><b>{{ keys|selectattr('hwid','ne','')|list|length }}</b><span>Bound to device</span></div>
+          <div class="stat x"><b>{{ keys|selectattr('status','equalto','expired')|list|length }}</b><span>Expired</span></div>
+          <div class="stat m"><b>{{ 'ON' if maintenance else 'OFF' }}</b><span>Maintenance</span></div>
         </div>
       </div>
     </section>
@@ -270,7 +309,7 @@
         <div>
           <span class="eyebrow">Pricing</span>
           <h2>Choose a plan, get a key</h2>
-          <p class="sub">Ek click me plan ke validity ka key generate hoga. Custom key optional hai.</p>
+          <p class="sub">Ek click me plan ki validity ka key generate hoga. Custom key optional hai.</p>
         </div>
       </div>
       <div class="plans">
@@ -299,7 +338,7 @@
           <h2>License keys</h2>
           <p class="sub">Edit validity, HWID, note ya ban/unban — sab yahin.</p>
         </div>
-        <span class="muted" style="font-size:12px">{{ total }} shown · latest 300</span>
+        <span class="muted" style="font-size:11.5px">{{ total }} shown · latest 300</span>
       </div>
 
       <div class="card">
@@ -375,11 +414,103 @@
               <label>Note</label><input name="note" placeholder="Optional note" maxlength="240">
               <div style="margin-top:14px;display:flex;gap:10px;flex-wrap:wrap;align-items:center">
                 <button class="btn" type="submit" id="createBtn">Generate keys</button>
-                <span class="muted" id="createModeText" style="font-size:12px">Random mode</span>
+                <span class="muted" id="createModeText" style="font-size:11.5px">Random mode</span>
               </div>
             </form>
           </div>
         </details>
+      </div>
+    </section>
+
+    <!-- MAINTENANCE -->
+    <section id="maintenance" style="margin-top:26px">
+      <div class="sec-head">
+        <div>
+          <span class="eyebrow">Broadcast · 01</span>
+          <h2>Maintenance mode</h2>
+          <p class="sub">ON karte hi sabhi users ka app login block ho jayega. Message app me dikhega.</p>
+        </div>
+      </div>
+      <div class="grid2">
+        <div class="card">
+          <div class="state-card">
+            <div class="st">
+              <span class="dot {{ 'warn' if maintenance else '' }}"></span>
+              <div>
+                <b>Live status</b>
+                <span>APK login gate</span>
+              </div>
+            </div>
+            <span class="badge {{ 'on' if maintenance else 'off' }}">{{ 'Maintenance ON' if maintenance else 'All systems normal' }}</span>
+          </div>
+          <form method="post" action="/admin/maintenance">
+            <label class="switch">
+              <input type="checkbox" name="enabled" value="1" {% if maintenance %}checked{% endif %}>
+              <span class="track"></span>
+              <span class="lbl">Enable maintenance mode</span>
+            </label>
+            <label for="mtMsg">Message shown to users</label>
+            <textarea id="mtMsg" name="message" maxlength="240" placeholder="Server is under maintenance. Please try again in a few minutes.">{{ maintenance_message }}</textarea>
+            <p class="hint">Khali chhodne par default message use hoga. Login attempt par exact yahi message dikhega.</p>
+            <div style="margin-top:14px"><button class="btn block" type="submit">Save maintenance state</button></div>
+          </form>
+        </div>
+        <div class="card">
+          <h2 style="font-size:13.5px;margin:0 0 4px">How it works</h2>
+          <p class="hint" style="font-size:12px;line-height:1.7">
+            Maintenance ON hone par server <code class="mono">type=license</code> API par login reject karta hai — key valid ho ya na ho.
+            Naye aur purane dono APK versions affected honge. OFF karte hi sab normal.
+          </p>
+          <div class="divider"></div>
+          <div class="kv"><b>Gate</b><code>POST /api/1.3/ · type=license</code></div>
+          <div class="kv"><b>Response</b><code>success:false · maintenance message</code></div>
+          <div class="kv"><b>Status</b><code>{{ 'BLOCKING LOGINS' if maintenance else 'PASSING LOGINS' }}</code></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- NOTICE -->
+    <section id="notice" style="margin-top:26px">
+      <div class="sec-head">
+        <div>
+          <span class="eyebrow">Broadcast · 02</span>
+          <h2>Notice to all users</h2>
+          <p class="sub">Ek notice likho — app kholte hi sabhi users ko dikhega (naya APK build).</p>
+        </div>
+      </div>
+      <div class="grid2">
+        <div class="card">
+          <div class="state-card">
+            <div class="st">
+              <span class="dot {{ 'warn' if notice else '' }}"></span>
+              <div>
+                <b>Active notice</b>
+                <span>{{ notice_at if notice else 'No notice broadcast yet' }}</span>
+              </div>
+            </div>
+            <span class="badge {{ 'on' if notice else 'off' }}">{{ 'LIVE' if notice else 'CLEAR' }}</span>
+          </div>
+          <div class="notice-preview {{ '' if notice else 'empty' }}">{{ notice if notice else 'Koi active notice nahi hai. Neeche likh kar bhejo.' }}</div>
+          <form method="post" action="/admin/notice">
+            <label for="ntText">Notice text</label>
+            <textarea id="ntText" name="notice" maxlength="500" placeholder="Aaj raat 10 baje server update hoga. App band rakhna.">{{ notice }}</textarea>
+            <div class="row" style="margin-top:13px">
+              <button class="btn" type="submit" name="action" value="send">Send to all users</button>
+              <button class="btn alt" type="submit" name="action" value="clear">Clear notice</button>
+            </div>
+          </form>
+        </div>
+        <div class="card">
+          <h2 style="font-size:13.5px;margin:0 0 4px">Delivery</h2>
+          <p class="hint" style="font-size:12px;line-height:1.7">
+            Notice app launch par <code class="mono">type=notice</code> se fetch hota hai aur popup me dikhta hai.
+            Purane APK (bina gate) par notice nahi dikhega — unhe naya build dena hoga.
+          </p>
+          <div class="divider"></div>
+          <div class="kv"><b>Endpoint</b><code>GET /api/1.3/?type=notice</code></div>
+          <div class="kv"><b>Cache</b><code>5 min per app launch</code></div>
+          <div class="kv"><b>Length</b><code>max 500 chars</code></div>
+        </div>
       </div>
     </section>
 
@@ -392,21 +523,33 @@
           <p class="sub">Ye values APK build ke saath exact match honi chahiye.</p>
         </div>
       </div>
-      <div class="grid2">
+      <div class="grid3">
         <div class="card">
           <div class="kv"><b>API base</b><code>{{ api_base }}</code><button class="copy" type="button" data-copy="{{ api_base }}">Copy</button></div>
           <div class="kv"><b>Owner ID</b><code>{{ owner_id }}</code><button class="copy" type="button" data-copy="{{ owner_id }}">Copy</button></div>
           <div class="kv"><b>App name</b><code>{{ app_name }}</code><button class="copy" type="button" data-copy="{{ app_name }}">Copy</button></div>
           <div class="kv"><b>Version</b><code>{{ app_version }}</code><button class="copy" type="button" data-copy="{{ app_version }}">Copy</button></div>
-          <p class="hint">Data configured database me save hota hai, isliye server restart se keys nahi jayengi.</p>
         </div>
         <div class="card">
-          <h2 style="font-size:14px;margin:0 0 4px">Update identity</h2>
+          <h2 style="font-size:13.5px;margin:0 0 4px">Identity</h2>
           <form method="post" action="/admin/set-config">
             <label>App name</label><input name="app_name" value="{{ app_name }}" required>
             <label>Owner ID</label><input name="owner_id" value="{{ owner_id }}" required>
             <label>App version</label><input name="app_version" value="{{ app_version }}" required>
-            <div style="margin-top:14px"><button class="btn block" type="submit">Save changes</button></div>
+            <div style="margin-top:14px"><button class="btn block" type="submit">Save identity</button></div>
+          </form>
+        </div>
+        <div class="card">
+          <h2 style="font-size:13.5px;margin:0 0 4px">Update manifest</h2>
+          <form method="post" action="/admin/update-config">
+            <div class="row">
+              <div><label>Version code</label><input name="version_code" type="number" min="0" value="{{ update_vc }}"></div>
+              <div><label>Version name</label><input name="version_name" value="{{ update_vn }}" maxlength="32"></div>
+            </div>
+            <label>APK URL</label><input name="apk_url" value="{{ update_url }}" maxlength="512">
+            <label>Message</label><input name="message" value="{{ update_msg }}" maxlength="240">
+            <label class="check"><input type="checkbox" name="force" value="on" {% if update_force %}checked{% endif %}> Force update</label>
+            <div style="margin-top:10px"><button class="btn block" type="submit">Save update manifest</button></div>
           </form>
         </div>
       </div>
@@ -415,7 +558,7 @@
 
   <footer class="foot">
     <span class="brand-mini"><span class="mark">L</span>{{ app_name }} · admin access only</span>
-    <span>Keys are stored in {{ db_kind }} · API v1.3</span>
+    <span>Keys stored in {{ db_kind }} · API v1.3 · {{ audit_count }} audit events</span>
   </footer>
 
   <!-- EDIT DIALOG -->
@@ -461,7 +604,6 @@
   (function(){
     var toast=document.getElementById('toast');
     function showToast(msg){toast.textContent=msg;toast.classList.add('show');setTimeout(function(){toast.classList.remove('show')},1200);}
-    // copy
     document.querySelectorAll('.copy').forEach(function(b){
       b.addEventListener('click',async function(){
         var text=b.dataset.copy||'';
@@ -472,7 +614,6 @@
         showToast('Copied');
       });
     });
-    // search filter
     var search=document.getElementById('search');
     if(search){search.addEventListener('input',function(){
       var v=search.value.toLowerCase();
@@ -480,7 +621,6 @@
         tr.style.display = tr.textContent.toLowerCase().indexOf(v)>-1 ? '' : 'none';
       });
     });}
-    // edit dialog
     var dlg=document.getElementById('editDlg'), form=document.getElementById('editForm');
     var edKey=document.getElementById('edKey'), edNote=document.getElementById('edNote'),
         edNum=document.getElementById('edNum'), edUnit=document.getElementById('edUnit'),
@@ -503,7 +643,6 @@
     document.getElementById('editClose').addEventListener('click',closeDlg);
     document.getElementById('editCancel').addEventListener('click',closeDlg);
     dlg.addEventListener('click',function(e){if(e.target===dlg)closeDlg()});
-    // advanced custom key mode
     var ck=document.getElementById('customKey'), randomFields=document.getElementById('randomFields'),
         customDaysWrap=document.getElementById('customDaysWrap'), daysCustomView=document.getElementById('daysCustomView'),
         realDays=randomFields.querySelector('input[name="days"]'), modeText=document.getElementById('createModeText'),
@@ -520,7 +659,6 @@
     daysCustomView.addEventListener('input',function(){realDays.value=daysCustomView.value;});
     realDays.addEventListener('input',function(){daysCustomView.value=realDays.value;});
     syncMode();
-    // highlight scroll
     var hl=document.querySelector('tr.hl');
     if(hl){setTimeout(function(){hl.scrollIntoView({block:'center',behavior:'smooth'})},120);}
   })();
