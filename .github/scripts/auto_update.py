@@ -63,6 +63,9 @@ SMALI_PAIRS = [
     ('"vip panel"', '"' + APP_NAME + '"'),
     ('"8Z9qRQ2zph"', f'"{OWNER_ID}"'),
     ('"https://ashutech.store"', f'"{TELEGRAM}"'),
+    ('"ashubhai_og_auth"', '"lucifer_auth"'),
+    ('"ashubhai_vpn"', '"lucifer_vpn"'),
+    ('"ashubhai_bg.jpg"', '"lucifer_bg.jpg"'),
 ]
 BRAND_PAIRS = [
     ('ASHUBHAI OG  //  VIP ACCESS', 'LUCIFER  //  VIP ACCESS'),
@@ -78,6 +81,74 @@ BRAND_PAIRS = [
 ]
 FORBIDDEN = [b'keyauth.win', b'8Z9qRQ2zph', b'vip panel', b'AshuBhai', b'ASHUBHAI',
              b'com.carlos.fakelag', b'com.mxtias.lorexxits/api']
+# poore APK (arsc/assets/smali strings) me lowercase scan — koi Ashu trace na bache
+FORBIDDEN_ANY = [b'ashubhai', b'ashuappcontroller', b'ashuapplication', b'ashukeyauththread',
+                 b'ashudragsound', b'keyauth.win', b'8z9qrq2zph', b'com.carlos.fakelag']
+
+# internal class/thread names rename (visible in crash logs/threads) -> Lucifer
+CLASS_RENAMES = [
+    ('AshuAppController', 'LvAppController'),
+    ('AshuApplication', 'LvApplication'),
+    ('AshuKeyAuthThread', 'LvKeyAuthThread'),
+    ('AshuDragSound', 'LvDragSound'),
+]
+
+# AshuBhai crystal-blue theme -> Lucifer crimson/gold warm-dark theme
+PALETTE = {
+    '00e5ff': 'ff2b4a', '38bdf8': 'f5a524', '7dd3fc': 'ffc27a', 'bae6fd': 'ffd9c7',
+    '0e7490': '8a1f33', '6366f1': 'e07a1f', '75a7ff': 'ffc15e', 'fb7185': 'ff7a4a',
+    '040711': '0a0608', '03050c': '070405', '091024': '170b10', '0b1224': '1b1016',
+    '1e293b': '2b1820', '0e1730': '200f15', '16213e': '2b141c', '94a3b8': 'b5a8a0',
+    'f8fafc': 'fff8f2', 'cbd5e1': 'e5d5ca', '9fa5ae': 'b5a8a0', 'f2f3f5': 'f7efe9',
+    'd5d8dd': 'e0d0c6', '0b1328': '160b12', 'c5a8ff': 'ff2b4a', '7550a8': '8a1f33',
+    'f6faff': 'fff6f0', '0b1220': '1a0e13',
+}
+# CrystalVisuals clinit rgb() triples (RED, RED_LIGHT, RED_SOFT, RED_DARK, BLUE, BLUE_PALE, SKY_PALE, TOP_PALE)
+CV_COLORS = {
+    'RED': 'ff2b4a', 'RED_LIGHT': 'f5a524', 'RED_SOFT': 'ffd9c7', 'RED_DARK': '8a1f33',
+    'BLUE': 'e07a1f', 'BLUE_PALE': 'b5a8a0', 'SKY_PALE': '0a0608', 'TOP_PALE': '170b10',
+}
+LOCALE_DIR_RX = re.compile(r'^values-(?:[a-z]{2,3}(?:-r[A-Z]{2})?|b\+[a-z]{2,3}(?:\+[A-Za-z]{4})?)$')
+
+SPLASH_LAYOUT = '''<?xml version="1.0" encoding="utf-8"?>
+<FrameLayout android:id="@id/splashRoot" android:background="@drawable/splash_bg_glow" android:layout_width="fill_parent" android:layout_height="fill_parent"
+  xmlns:android="http://schemas.android.com/apk/res/android">
+    <ImageView android:layout_gravity="center" android:background="@drawable/crystal_logo_frame" android:padding="14.0dp" android:layout_width="132.0dp" android:layout_height="132.0dp" android:src="@drawable/crystal_splash_logo" android:scaleType="fitCenter" android:contentDescription="@string/app_name" android:translationY="-78.0dp" android:outlineProvider="background" android:clipToOutline="true" />
+    <TextView android:textSize="34.0sp" android:textStyle="bold" android:textColor="#33ff2b4a" android:gravity="center" android:layout_gravity="center" android:id="@id/splashTitleGlow" android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginTop="116.0dp" android:text="@string/splash_title" android:includeFontPadding="false" android:shadowColor="#88ff2b4a" android:shadowDx="0.0" android:shadowDy="0.0" android:shadowRadius="34.0" android:alpha="0.0" android:translationY="4.0dp" android:scaleX="0.94" android:scaleY="0.94" android:importantForAccessibility="no" android:fontFamily="sans-serif-medium" android:letterSpacing="0.14" />
+    <TextView android:textSize="34.0sp" android:textStyle="bold" android:textColor="#fffff5f0" android:gravity="center" android:layout_gravity="center" android:id="@id/splashTitle" android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginTop="116.0dp" android:text="@string/splash_title" android:includeFontPadding="false" android:shadowColor="#66f5a524" android:shadowDx="0.0" android:shadowDy="0.0" android:shadowRadius="22.0" android:alpha="0.0" android:translationY="4.0dp" android:scaleX="0.94" android:scaleY="0.94" android:fontFamily="sans-serif-medium" android:letterSpacing="0.14" />
+    <TextView android:textSize="11.0sp" android:textStyle="bold" android:textColor="#fff5a524" android:layout_gravity="center|bottom" android:id="@id/splashVersion" android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginBottom="44.0dp" android:text="@string/splash_version" android:includeFontPadding="false" android:alpha="0.0" android:translationY="6.0dp" android:fontFamily="sans-serif-medium" android:letterSpacing="0.22" />
+</FrameLayout>
+'''
+
+SPLASH_BG = '''<?xml version="1.0" encoding="utf-8"?>
+<layer-list
+  xmlns:android="http://schemas.android.com/apk/res/android">
+    <item>
+        <shape android:shape="rectangle">
+            <gradient android:startColor="#ff0a0608" android:endColor="#ff170b10" android:angle="270.0" />
+        </shape>
+    </item>
+    <item>
+        <shape android:shape="rectangle">
+            <gradient android:startColor="#55ff2b4a" android:endColor="#00ff2b4a" android:angle="0.0" android:type="radial" android:centerX="0.18" android:centerY="0.15" android:gradientRadius="360.0dp" />
+        </shape>
+    </item>
+    <item>
+        <shape android:shape="rectangle">
+            <gradient android:startColor="#33f5a524" android:endColor="#00f5a524" android:angle="0.0" android:type="radial" android:centerX="0.88" android:centerY="0.86" android:gradientRadius="330.0dp" />
+        </shape>
+    </item>
+</layer-list>
+'''
+
+LOGO_FRAME = '''<?xml version="1.0" encoding="utf-8"?>
+<shape android:shape="rectangle"
+  xmlns:android="http://schemas.android.com/apk/res/android">
+    <solid android:color="#cc160b12" />
+    <corners android:radius="36.0dp" />
+    <stroke android:width="2.0dp" android:color="#99f5a524" />
+</shape>
+'''
 
 
 def _resolve_tool(pref, name):
@@ -273,6 +344,128 @@ def install_brand(work):
         for ddir in work.glob('res/drawable*'):
             if ddir.is_dir() and dn == 'lv_team.png':
                 shutil.copyfile(src, ddir / dn)
+    # splash/auth/wallpaper art -> Lucifer
+    for srcn, dest in (('splash_logo.png', 'res/drawable/crystal_splash_logo.png'),
+                       ('login_logo.jpg', 'res/drawable/brand_dragon.jpg'),
+                       ('wallpaper.jpg', 'assets/lucifer_bg.jpg')):
+        sp = BRAND / srcn
+        if sp.exists():
+            dp = work / dest
+            dp.parent.mkdir(parents=True, exist_ok=True)
+            shutil.copyfile(sp, dp)
+        else:
+            log('WARN brand art missing', sp)
+    old_bg = work / 'assets' / 'ashubhai_bg.jpg'
+    if old_bg.exists():
+        old_bg.unlink()
+
+
+def strip_locales(work):
+    """Only English: saari values-<lang> locale dirs hatao (values-en included)."""
+    n = 0
+    for d in (work / 'res').iterdir():
+        if d.is_dir() and LOCALE_DIR_RX.match(d.name):
+            shutil.rmtree(d)
+            n += 1
+    log('locale dirs removed', n)
+
+
+def rename_internals(work):
+    n = 0
+    for p in smali_files(work):
+        s = p.read_text(errors='ignore')
+        o = s
+        for a, b in CLASS_RENAMES:
+            if a in s:
+                s = s.replace(a, b)
+        if s != o:
+            p.write_text(s)
+            n += 1
+    m = work / 'AndroidManifest.xml'
+    s = m.read_text()
+    for a, b in CLASS_RENAMES:
+        s = s.replace(a, b)
+    m.write_text(s)
+    log('internal renames in', n, 'file(s)')
+
+
+def strip_vibrate(work):
+    """VIBRATE permission + saare vibrate call sites hatao (app open pe vibration off)."""
+    m = work / 'AndroidManifest.xml'
+    s = m.read_text()
+    s = re.sub(r'\s*<uses-permission android:name="android\.permission\.VIBRATE"[^>]*/>', '', s)
+    m.write_text(s)
+    n = 0
+    for p in smali_files(work):
+        s = p.read_text(errors='ignore')
+        if 'Landroid/os/Vibrator;->vibrate' not in s:
+            continue
+        out = [ln for ln in s.splitlines(keepends=True) if 'Landroid/os/Vibrator;->vibrate' not in ln]
+        p.write_text(''.join(out))
+        n += 1
+    log('vibrate calls removed in', n, 'file(s)')
+
+
+def strip_language_picker(work):
+    """Login screen ka language picker (Spanish/Indonesian) no-op kar do — sirf English."""
+    n = 0
+    for p in work.rglob('LoginActivityKt.smali'):
+        s = p.read_text(errors='ignore')
+        m = re.search(r'(\.method [^\n]*LanguageSelectionScreen\([^\n]*\n)(.*?)(\.end method)', s, re.S)
+        if m:
+            s = s[:m.start()] + m.group(1) + '    .locals 0\n\n    return-void\n' + m.group(3) + s[m.end():]
+            p.write_text(s)
+            n += 1
+    log('language picker disabled in', n, 'file(s)')
+
+
+def patch_palette(work):
+    """Crystal-blue Ashu theme -> Lucifer crimson/gold theme (smali + res)."""
+    changed = 0
+    targets = list(smali_files(work)) + list((work / 'res').rglob('*.xml'))
+    for p in targets:
+        if p.name.startswith('R$'):
+            continue
+        try:
+            s = p.read_text(errors='ignore')
+        except Exception:
+            continue
+        o = s
+        for old, new in PALETTE.items():
+            if p.suffix == '.smali':
+                # 0xAARRGGBB (resource ids 0x7f... safe)
+                s = re.sub(r'0x(?!7f)([0-9a-fA-F]{2})' + old,
+                           lambda m, new=new: '0x' + m.group(1) + new, s, flags=re.I)
+            # "#AARRGGBB" / "#RRGGBB"
+            s = re.sub(r'#([0-9a-fA-F]{2})?' + old,
+                       lambda m, new=new: '#' + (m.group(1) or '') + new, s, flags=re.I)
+        if s != o:
+            p.write_text(s)
+            changed += 1
+    for p in work.rglob('CrystalVisuals.smali'):
+        s = p.read_text(errors='ignore')
+        for field, hx in CV_COLORS.items():
+            r, g, b = int(hx[0:2], 16), int(hx[2:4], 16), int(hx[4:6], 16)
+            pat = re.compile(
+                r'(const/16 v0, 0x[0-9a-f]+)(\s+const/16 v1, 0x[0-9a-f]+)(\s+const/16 v2, 0x[0-9a-f]+)'
+                r'(\s+invoke-static \{v0, v1, v2\}, Landroid/graphics/Color;->rgb\(III\)I\s+move-result v3\s+'
+                r'sput v3, Lcom/mxtias/lorexxits/CrystalVisuals;->' + field + r':I)')
+            def repl(m):
+                blk = m.group(0)
+                blk = re.sub(r'const/16 v0, 0x[0-9a-f]+', f'const/16 v0, 0x{r:x}', blk, count=1)
+                blk = re.sub(r'const/16 v1, 0x[0-9a-f]+', f'const/16 v1, 0x{g:x}', blk, count=1)
+                blk = re.sub(r'const/16 v2, 0x[0-9a-f]+', f'const/16 v2, 0x{b:x}', blk, count=1)
+                return blk
+            s = pat.sub(repl, s, count=1)
+        p.write_text(s)
+    log('palette patched in', changed, 'file(s)')
+
+
+def patch_splash(work):
+    (work / 'res' / 'layout' / 'activity_splash.xml').write_text(SPLASH_LAYOUT)
+    (work / 'res' / 'drawable' / 'splash_bg_glow.xml').write_text(SPLASH_BG)
+    (work / 'res' / 'drawable' / 'crystal_logo_frame.xml').write_text(LOGO_FRAME)
+    log('splash redesigned')
 
 
 def inject_gate_dex(apk):
@@ -307,6 +500,19 @@ def verify_apk(apk, vc):
         raise SystemExit('VERIFY FAIL: our API host missing in dex')
     if b'LuciferGate' not in blob:
         raise SystemExit('VERIFY FAIL: LuciferGate missing in dex')
+    # poora APK scan (arsc/assets/res strings) — koi Ashu/locale residue na ho
+    SKIP_EXT = ('.so', '.png', '.jpg', '.jpeg', '.webp', '.ogg', '.mp3', '.wav', '.ttf', '.otf')
+    with zipfile.ZipFile(apk) as z:
+        text = b''.join(z.read(n) for n in z.namelist() if not n.lower().endswith(SKIP_EXT)).lower()
+    hits = [t.decode() for t in FORBIDDEN_ANY if t in text]
+    if hits:
+        raise SystemExit('VERIFY FAIL: forbidden strings in apk: ' + ', '.join(hits))
+    labels = [ln for ln in badging.splitlines() if ln.startswith('application-label-')]
+    if labels:
+        raise SystemExit('VERIFY FAIL: localized labels present (only English allowed): ' + '; '.join(labels[:6]))
+    perms = sh(AAPT, 'dump', 'permissions', apk).stdout
+    if 'android.permission.VIBRATE' in perms:
+        raise SystemExit('VERIFY FAIL: VIBRATE permission still present')
     log('VERIFY OK')
 
 
@@ -407,6 +613,10 @@ def main():
 
     old_pkg = patch_manifest(WORK)
     log('package', old_pkg, '->', NEW_PKG)
+    strip_locales(WORK)
+    strip_vibrate(WORK)
+    strip_language_picker(WORK)
+    rename_internals(WORK)
     patch_strings(WORK, src_vname)
     n1 = replace_smali(WORK, SMALI_PAIRS)
     n2 = replace_smali(WORK, BRAND_PAIRS)
@@ -417,6 +627,8 @@ def main():
     log('gate hook injected in', hooks, 'file(s)')
     if hooks < 1:
         raise SystemExit('gate hook injection failed')
+    patch_palette(WORK)
+    patch_splash(WORK)
     fix_bare_refs(WORK)
     install_brand(WORK)
 
