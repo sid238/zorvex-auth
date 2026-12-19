@@ -98,6 +98,6 @@ jobs:
           fi
           git config user.name "lucifer-bot"
           git config user.email "lucifer-bot@users.noreply.github.com"
-          git add releases/update.json
+          git add -f releases/update.json
           git commit -m "chore: update.json -> vc$(python3 -c "import json;print(json.load(open('releases/update.json'))['versionCode'])")"
           git push
